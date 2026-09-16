@@ -1,0 +1,23 @@
+{
+  "name": "@aces/web",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit -p tsconfig.json"
+  },
+  "dependencies": {
+    "@aces/game-ai": "workspace:*",
+    "@aces/game-core": "workspace:*",
+    "@aces/game-data": "workspace:*",
+    "@aces/shared": "workspace:*",
+    "phaser": "^4.2.1"
+  },
+  "devDependencies": {
+    "typescript": "^6.0.3",
+    "vite": "^8.3.0"
+  }
+}

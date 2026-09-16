@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>Aces Over the Front</title>
+  </head>
+  <body class="picking-scenario">
+    <div id="game-container"></div>
+    <div id="hud">
+      <div id="title">Aces Over the Front</div>
+      <div id="turn-readout">Turn 1  Planning</div>
+      <div id="battle-status">Planning — tap a Camel, pick a maneuver, EXECUTE</div>
+      <div id="order-roster"></div>
+      <div id="selection-readout">Tap a hex or aircraft</div>
+      <div id="aircraft-name"></div>
+      <div id="aircraft-stats"></div>
+      <div id="maneuver-preview"></div>
+      <div id="firing-readout"></div>
+    </div>
+    <div id="chrome-buttons">
+      <button id="reset-btn" type="button">RESTART</button>
+      <button id="change-battle-btn" type="button">1v1 / 2v2</button>
+      <button id="debug-toggle-btn" type="button">DEBUG</button>
+    </div>
+    <div id="camera-controls">
+      <button id="zoom-out-btn" type="button" aria-label="Zoom out">−</button>
+      <button id="zoom-fit-btn" type="button">FIT</button>
+      <button id="zoom-in-btn" type="button" aria-label="Zoom in">+</button>
+    </div>
+    <aside id="debug-panel" hidden>
+      <div id="debug-panel-title">Debug</div>
+      <div id="debug-meta"></div>
+      <form id="debug-flags"></form>
+      <pre id="ai-debug" hidden></pre>
+    </aside>
+    <div id="scenario-picker">
+      <div id="scenario-picker-card">
+        <div id="scenario-picker-title">Choose battle</div>
+        <div id="scenario-difficulty-label">Opponent</div>
+        <div id="scenario-difficulty">
+          <button type="button" data-ai-difficulty="1">
+            <span class="scenario-name">1</span>
+            <span class="scenario-detail">Easy</span>
+          </button>
+          <button type="button" data-ai-difficulty="2">
+            <span class="scenario-name">2</span>
+            <span class="scenario-detail">Green</span>
+          </button>
+          <button type="button" data-ai-difficulty="3">
+            <span class="scenario-name">3</span>
+            <span class="scenario-detail">Regular</span>
+          </button>
+          <button type="button" data-ai-difficulty="4">
+            <span class="scenario-name">4</span>
+            <span class="scenario-detail">Veteran</span>
+          </button>
+          <button type="button" data-ai-difficulty="5">
+            <span class="scenario-name">5</span>
+            <span class="scenario-detail">Ace</span>
+          </button>
+        </div>
+        <div id="scenario-picker-actions">
+          <button id="scenario-1v1-btn" type="button">
+            <span class="scenario-name">1v1</span>
+            <span class="scenario-detail">Camel vs Albatros</span>
+          </button>
+          <button id="scenario-2v2-btn" type="button">
+            <span class="scenario-name">2v2</span>
+            <span class="scenario-detail">Two Camels vs two Albatros</span>
+          </button>
+        </div>
+      </div>
+    </div>
+    <div id="planning-dock">
+      <div id="maneuver-bar" hidden></div>
+      <button id="execute-btn" type="button" disabled>EXECUTE</button>
+    </div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

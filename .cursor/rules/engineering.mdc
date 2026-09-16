@@ -1,0 +1,22 @@
+---
+description: Stack, engineering style, Milestone 1 scope, and workflow
+alwaysApply: true
+---
+
+# Engineering
+
+Stack: TypeScript (strict), Phaser, Vite, pnpm, Vitest, ESLint, Prettier. Browser-first. Capacitor/Tauri later — do not implement them in Milestone 1.
+
+Prefer small pure functions, explicit types, readonly data, composition, centralized tuning, and automated tests for game rules.
+
+Avoid giant manager classes, global mutable state, unnecessary frameworks, premature ECS/optimization, and speculative abstractions. Do not refactor working code without a concrete reason.
+
+Every essential interaction must work with touch. Do not rely on hover, right click, keyboard, or tiny controls. Landscape phone layout matters. Desktop shortcuts may be optional.
+
+Milestone 1 MUST NOT include: campaign, squadron management, pilot progression, historical calendar, multiplayer, accounts, backend, cloud saves, monetization, final graphics, advanced aerodynamics, large aircraft database, or mission editor. Goal: prove the tactical dogfight is fun.
+
+Before each task: inspect the repo, understand architecture, preserve working functionality.
+
+After implementation: run tests, TypeScript checks, lint, and the web build. Fix failures. Update docs where relevant.
+
+Implement directly. Make sensible decisions on minor details. When gameplay is ambiguous, ship the simplest testable version with tunable config. Never silently expand scope. When a prompt says STOP, stop after that scope.

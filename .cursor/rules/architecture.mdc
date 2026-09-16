@@ -1,0 +1,28 @@
+---
+description: Monorepo architecture and Phaser/game-core split
+alwaysApply: true
+---
+
+# Architecture
+
+Layout: `apps/web`, `packages/{game-core,game-data,game-ai,shared}`, `docs/`.
+
+`game-core` MUST NOT depend on Phaser. It owns hex logic, aircraft, maneuvers, BattleState, orders, turn resolution, firing, damage, and seeded RNG. It must be testable without a browser.
+
+Phaser owns rendering, animation, input, VFX, and presentation only.
+
+Never store Phaser objects, sprites, scenes, screen coordinates, input state, or animation state in game-core.
+
+`BattleState` must stay serializable (plain objects). No derived visual state.
+
+Hexes use axial `{ q, r }` and `Direction = 0 | 1 | 2 | 3 | 4 | 5`. Screen conversion belongs in the presentation layer.
+
+Same initial state + same seed + same orders must produce the same result. Never use `Math.random()` for gameplay.
+
+Turn resolution lives in game-core:
+
+```ts
+resolveTurn(state, playerOrders, aiOrders) => { state, events }
+```
+
+Phaser animates events; it never determines outcomes. Events are serializable (`move`, `fire`, `hit`, `damage`, `destroyed`, `turn-started`, `turn-ended`) and contain no Phaser data.

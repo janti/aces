@@ -1,0 +1,26 @@
+---
+description: Tactical dogfight rules for maneuvers, combat, and aircraft
+alwaysApply: true
+---
+
+# Gameplay
+
+Players do not pick destination hexes. Aircraft select maneuvers (relative flight paths with intermediate steps). Firing is checked after synchronized movement steps, including mid-maneuver.
+
+Loop: inspect → one maneuver per aircraft → AI orders → EXECUTE → simultaneous execution → fire/damage → next planning phase.
+
+Core idea: predict where the enemy will fly and maneuver into a firing position.
+
+WW1 fighters fire primarily forward. Shot quality: `snapshot` | `good` | `excellent`. No realistic ballistics.
+
+Altitude 0–4. Energy 0–3. Examples: Dive (−1 alt, +1 energy), Climb (+1 alt, −1 energy), Hard Turn (−1 energy). Keep numbers in centralized tuning.
+
+Aircraft minimum fields: `id`, `side`, `typeId`, `hex`, `heading`, `altitude`, `energy`, `ammo`, `damage`, `destroyed`.
+
+Characteristics come from data definitions. Never scatter `if (aircraft.typeId === "camel")` through the combat engine.
+
+Damage is component-based (`engine`, `wings`, `controls`, `pilot`), not generic HP. Damage should eventually affect play.
+
+Milestone 1 aircraft only: Sopwith Camel (tighter turning) and Albatros D.V (stable general-purpose). Do not over-optimize historical stats.
+
+AI lives in `game-ai`, uses game-core APIs, and starts as heuristic maneuver scoring. No ML or complex minimax unless requested.
