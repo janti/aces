@@ -7,7 +7,7 @@ describe("layoutMode", () => {
     expect(layoutMode(844, 390)).toBe("phone-landscape");
   });
 
-  it("uses a side panel on a wide desktop", () => {
+  it("uses a wide desktop layout", () => {
     expect(layoutMode(1440, 900)).toBe("desktop");
     expect(layoutMode(1100, 700)).toBe("desktop");
   });
@@ -29,12 +29,14 @@ describe("cameraInsets", () => {
     expect(insets.bottom).toBeGreaterThan(insets.top);
   });
 
-  it("reserves a left panel on desktop", () => {
-    expect(cameraInsets("desktop").left).toBeGreaterThan(280);
+  it("lets the map reach the left edge on desktop and tablet", () => {
+    expect(cameraInsets("desktop").left).toBe(0);
+    expect(cameraInsets("tablet").left).toBe(0);
+    expect(cameraInsets("desktop").right).toBe(0);
   });
 
-  it("uses a readable phone fit and contain elsewhere", () => {
-    expect(cameraFitStrategy("phone-landscape")).toBe("readable");
+  it("fits the whole board on every layout so no hexes are clipped", () => {
+    expect(cameraFitStrategy("phone-landscape")).toBe("contain");
     expect(cameraFitStrategy("tablet")).toBe("contain");
     expect(cameraFitStrategy("desktop")).toBe("contain");
   });

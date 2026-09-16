@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { axialToOddQOffset } from "./board";
+import { axialToOddQOffset, frontLineRows } from "./board";
 import { DIRECTIONS, getNeighbor, hexDistance, hexEquals, type Hex } from "./hex";
 import { createRng } from "./rng";
-import { spawnForces, SPAWN_TUNING } from "./spawn";
+import { spawnColumnMargin, spawnForces, SPAWN_TUNING } from "./spawn";
 
 const CAMEL = {
   side: "allied" as const,
@@ -73,8 +73,26 @@ describe("spawnForces", () => {
     for (let seed = 1; seed <= 25; seed += 1) {
       const placed = spawnPairs(seed);
       expect(
-        placed.every((aircraft) => isInset(aircraft.hex, 12, 16, SPAWN_TUNING.edgeMargin)),
+        placed.every((aircraft) => isInset(aircraft.hex, 12, 16)),
       ).toBe(true);
+    }
+  });
+
+  it("keeps extra columns of a wider board as empty flanks", () => {
+    expect(spawnColumnMargin(16)).toBe(4);
+    expect(spawnColumnMargin(20)).toBe(6);
+    for (const size of [16, 20]) {
+      const colMargin = spawnColumnMargin(size);
+      for (let seed = 1; seed <= 20; seed += 1) {
+        const placed = spawnPairs(seed, size, size);
+        expect(placed.every((aircraft) => isInset(aircraft.hex, size, size))).toBe(true);
+        expect(
+          placed.every((aircraft) => {
+            const { col } = axialToOddQOffset(aircraft.hex);
+            return col >= colMargin && col < size - colMargin;
+          }),
+        ).toBe(true);
+      }
     }
   });
 
@@ -103,6 +121,23 @@ describe("spawnForces", () => {
     expect(hexDistance(first.hex, second.hex)).toBe(SPAWN_TUNING.adjacentDistance);
   });
 
+  it("places allied south of the front facing north, and central north facing south", () => {
+    const front = frontLineRows(16);
+    for (let seed = 1; seed <= 30; seed += 1) {
+      const placed = spawnPairs(seed);
+      for (const aircraft of placed) {
+        const { row } = axialToOddQOffset(aircraft.hex);
+        if (aircraft.side === "allied") {
+          expect(row).toBeGreaterThan(front.southTrench);
+          expect(SPAWN_TUNING.alliedHeadings).toContain(aircraft.heading);
+        } else {
+          expect(row).toBeLessThan(front.northTrench);
+          expect(SPAWN_TUNING.centralHeadings).toContain(aircraft.heading);
+        }
+      }
+    }
+  });
+
   it("scatters independent aircraft without a cohesion requirement", () => {
     const placed = spawnForces(
       12,
@@ -119,14 +154,25 @@ describe("spawnForces", () => {
       createRng(19),
     );
     expect(placed).toHaveLength(2);
-    expect(placed.every((aircraft) => aircraft.heading >= 0 && aircraft.heading <= 5)).toBe(true);
+    const camel = placed.find((aircraft) => aircraft.side === "allied");
+    const enemy = placed.find((aircraft) => aircraft.side === "central");
+    expect(camel).toBeDefined();
+    expect(enemy).toBeDefined();
+    if (camel !== undefined) {
+      expect(axialToOddQOffset(camel.hex).row).toBeGreaterThan(frontLineRows(16).southTrench);
+      expect(SPAWN_TUNING.alliedHeadings).toContain(camel.heading);
+    }
+    if (enemy !== undefined) {
+      expect(axialToOddQOffset(enemy.hex).row).toBeLessThan(frontLineRows(16).northTrench);
+      expect(SPAWN_TUNING.centralHeadings).toContain(enemy.heading);
+    }
   });
 });
 
-function spawnPairs(seed: number) {
+function spawnPairs(seed: number, columns = 12, rows = 16) {
   return spawnForces(
-    12,
-    16,
+    columns,
+    rows,
     [
       {
         layout: "pair",
@@ -182,7 +228,9 @@ function hexBetween(
   return undefined;
 }
 
-function isInset(h: Hex, columns: number, rows: number, margin: number): boolean {
+function isInset(h: Hex, columns: number, rows: number): boolean {
   const { col, row } = axialToOddQOffset(h);
-  return col >= margin && col < columns - margin && row >= margin && row < rows - margin;
+  const colMargin = spawnColumnMargin(columns);
+  const rowMargin = SPAWN_TUNING.edgeMargin;
+  return col >= colMargin && col < columns - colMargin && row >= rowMargin && row < rows - rowMargin;
 }

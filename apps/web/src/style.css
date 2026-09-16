@@ -3,7 +3,7 @@ body {
   margin: 0;
   height: 100%;
   overflow: hidden;
-  background: #1b2430;
+  background: #4d5344;
   touch-action: none;
   user-select: none;
   -webkit-user-select: none;
@@ -25,22 +25,52 @@ button {
   top: max(10px, env(safe-area-inset-top));
   z-index: 1;
   pointer-events: none;
-  color: #e8e0d0;
-  text-shadow: 0 1px 2px #0d1412;
+  color: #efe6d2;
+  text-shadow: 0 1px 2px #2a2618;
   font-family: Georgia, "Times New Roman", serif;
   max-width: min(52vw, 360px);
 }
 
 #title {
   font-size: 18px;
-  letter-spacing: 0.02em;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  margin-top: 8px;
+}
+
+#hud-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+#phase-chip {
+  display: inline-block;
+  margin-top: 0;
+  padding: 2px 8px;
+  border: 1px solid #c4a35a;
+  color: #3d341c;
+  background: #e4d3a4;
+  font-size: 12px;
+  letter-spacing: 0.08em;
+}
+
+#hud-toggle,
+#chrome-toggle {
+  pointer-events: auto;
+  min-height: 44px;
+  min-width: 52px;
+  padding: 6px 10px;
+  font-size: 13px;
+  letter-spacing: 0.04em;
 }
 
 #turn-readout {
   margin-top: 4px;
-  font-size: 16px;
+  font-size: 15px;
   font-family: ui-monospace, Consolas, monospace;
-  color: #d5ddd6;
+  color: #d8d0bc;
 }
 
 #battle-status {
@@ -48,6 +78,21 @@ button {
   font-size: 16px;
   line-height: 1.3;
   color: #f3e6c4;
+}
+
+.hud-alt {
+  font-size: 18px;
+  letter-spacing: 0.04em;
+  color: #fff6d8;
+}
+
+.hud-energy {
+  letter-spacing: 0.08em;
+}
+
+.hud-kicker {
+  opacity: 0.8;
+  font-size: 13px;
 }
 
 #order-roster,
@@ -84,9 +129,10 @@ button {
   color: #e8a090;
 }
 
-#chrome-buttons,
-#camera-controls {
+#chrome {
   position: absolute;
+  right: max(10px, env(safe-area-inset-right));
+  top: max(10px, env(safe-area-inset-top));
   z-index: 3;
   display: flex;
   flex-direction: column;
@@ -94,28 +140,44 @@ button {
   pointer-events: none;
 }
 
-#chrome-buttons {
-  right: max(10px, env(safe-area-inset-right));
-  top: max(10px, env(safe-area-inset-top));
+#chrome-header {
+  display: flex;
+  justify-content: flex-end;
+}
+
+#chrome-body {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+#chrome-buttons,
+#camera-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  pointer-events: none;
 }
 
 #camera-controls {
-  right: max(10px, env(safe-area-inset-right));
-  top: 176px;
+  flex-direction: row;
 }
 
 #chrome-buttons button,
 #camera-controls button,
+#hud-toggle,
+#chrome-toggle,
 #execute-btn,
 #scenario-picker-actions button,
 #scenario-difficulty button,
-.maneuver-btn {
+.maneuver-btn,
+#debug-demos button {
   pointer-events: auto;
   min-height: 44px;
   border: 1px solid #c4a35a;
-  border-radius: 8px;
-  background: #243044;
-  color: #e8e0d0;
+  border-radius: 4px;
+  background: #3a4034;
+  color: #efe6d2;
   font-family: Georgia, "Times New Roman", serif;
 }
 
@@ -200,14 +262,14 @@ button {
   z-index: 3;
   padding: 8px 12px;
   background: #c4a35a;
-  color: #1b2430;
+  color: #2a2416;
   font-size: 16px;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.08em;
 }
 
 #execute-btn:disabled {
-  background: #243044;
-  color: #e8e0d0;
+  background: #3a4034;
+  color: #efe6d2;
 }
 
 body.match-victory #battle-status,
@@ -238,8 +300,7 @@ body.picking-scenario #scenario-picker {
 
 body.picking-scenario #hud,
 body.picking-scenario #planning-dock,
-body.picking-scenario #chrome-buttons,
-body.picking-scenario #camera-controls,
+body.picking-scenario #chrome,
 body.picking-scenario #debug-panel {
   visibility: hidden;
 }
@@ -385,6 +446,27 @@ body.picking-scenario #debug-panel {
   color: #9eb0a6;
 }
 
+#debug-demos {
+  display: flex;
+  gap: 6px;
+  margin-top: 10px;
+}
+
+#debug-demos button {
+  flex: 1;
+  min-height: 36px;
+  padding: 6px 8px;
+  font-size: 12px;
+}
+
+body.hud-collapsed #hud-body {
+  display: none;
+}
+
+body.chrome-collapsed #chrome-body {
+  display: none;
+}
+
 body[data-layout="phone-landscape"] #title,
 body[data-layout="phone-landscape"] #selection-readout,
 body[data-layout="phone-landscape"] #maneuver-preview,
@@ -407,11 +489,15 @@ body[data-layout="phone-landscape"] #firing-readout {
   line-height: 1.25;
 }
 
+body[data-layout="phone-landscape"] #chrome {
+  right: max(6px, env(safe-area-inset-right));
+  top: max(6px, env(safe-area-inset-top));
+}
+
 body[data-layout="phone-landscape"] #chrome-buttons,
 body[data-layout="phone-landscape"] #camera-controls {
   flex-direction: row;
   gap: 4px;
-  top: max(6px, env(safe-area-inset-top));
 }
 
 body[data-layout="phone-landscape"] #chrome-buttons button {
@@ -428,10 +514,6 @@ body[data-layout="phone-landscape"] #camera-controls button {
   min-height: 40px;
   padding: 6px 8px;
   font-size: 14px;
-}
-
-body[data-layout="phone-landscape"] #camera-controls {
-  right: calc(max(6px, env(safe-area-inset-right)) + 236px);
 }
 
 body[data-layout="phone-landscape"] #debug-panel {
@@ -461,47 +543,109 @@ body[data-layout="phone-landscape"] .maneuver-btn {
   font-size: 12px;
 }
 
-body[data-layout="tablet"] #hud {
-  max-width: min(42vw, 380px);
-}
-
+body[data-layout="tablet"] #hud,
 body[data-layout="desktop"] #hud {
-  left: 0;
-  top: 0;
-  bottom: 0;
-  width: 300px;
-  max-width: 300px;
-  padding: 16px 16px 120px;
-  background: rgb(13 20 24 / 92%);
-  pointer-events: auto;
-  overflow: auto;
-  text-shadow: none;
-}
-
-body[data-layout="desktop"] #chrome-buttons {
-  left: 16px;
+  left: max(10px, env(safe-area-inset-left));
+  top: max(10px, env(safe-area-inset-top));
   right: auto;
-  bottom: max(12px, env(safe-area-inset-bottom));
-  top: auto;
-  flex-direction: row;
-  width: 268px;
+  bottom: auto;
+  width: 260px;
+  max-width: min(280px, 32vw);
+  max-height: min(52vh, calc(100dvh - 140px));
+  padding: 10px 12px 12px;
+  background: rgb(46 42 32 / 90%);
+  border: 1px solid #c4a35a;
+  border-radius: 8px;
+  overflow: auto;
+  pointer-events: auto;
+  text-shadow: none;
+  box-shadow: 0 8px 22px rgb(20 18 12 / 40%);
 }
 
-body[data-layout="desktop"] #chrome-buttons button {
-  flex: 1;
+body[data-layout="tablet"].hud-collapsed #hud,
+body[data-layout="desktop"].hud-collapsed #hud {
+  width: auto;
   max-width: none;
+  max-height: none;
+  padding: 6px 6px 6px 10px;
+  overflow: visible;
 }
 
-body[data-layout="desktop"] #camera-controls {
+body[data-layout="tablet"] #title,
+body[data-layout="desktop"] #title {
+  font-size: 13px;
+  letter-spacing: 0.08em;
+}
+
+body[data-layout="tablet"] #chrome,
+body[data-layout="desktop"] #chrome {
   right: max(12px, env(safe-area-inset-right));
-  top: max(12px, env(safe-area-inset-top));
+  top: max(10px, env(safe-area-inset-top));
+  padding: 6px 6px 8px;
+  background: rgb(46 42 32 / 90%);
+  border: 1px solid #c4a35a;
+  border-radius: 8px;
+  pointer-events: auto;
+  box-shadow: 0 8px 22px rgb(20 18 12 / 40%);
 }
 
+body[data-layout="tablet"].chrome-collapsed #chrome,
+body[data-layout="desktop"].chrome-collapsed #chrome {
+  padding: 6px;
+}
+
+body[data-layout="tablet"] #chrome-buttons,
+body[data-layout="desktop"] #chrome-buttons {
+  flex-direction: column;
+  width: auto;
+}
+
+body[data-layout="tablet"] #chrome-buttons button,
+body[data-layout="desktop"] #chrome-buttons button {
+  flex: 0 0 auto;
+  min-width: 72px;
+  max-width: 120px;
+}
+
+body[data-layout="tablet"] #debug-panel,
 body[data-layout="desktop"] #debug-panel {
   right: max(12px, env(safe-area-inset-right));
-  top: 160px;
+  top: 318px;
 }
 
-body[data-layout="desktop"] #planning-dock {
-  left: 300px;
+body.chrome-collapsed[data-layout="tablet"] #debug-panel,
+body.chrome-collapsed[data-layout="desktop"] #debug-panel {
+  top: 64px;
+}
+
+body[data-layout="tablet"] #turn-readout,
+body[data-layout="desktop"] #turn-readout,
+body[data-layout="tablet"] #battle-status,
+body[data-layout="desktop"] #battle-status,
+body[data-layout="tablet"] #order-roster,
+body[data-layout="desktop"] #order-roster,
+body[data-layout="tablet"] #aircraft-name,
+body[data-layout="desktop"] #aircraft-name,
+body[data-layout="tablet"] #aircraft-stats,
+body[data-layout="desktop"] #aircraft-stats,
+body[data-layout="tablet"] #maneuver-preview,
+body[data-layout="desktop"] #maneuver-preview,
+body[data-layout="tablet"] #firing-readout,
+body[data-layout="desktop"] #firing-readout,
+body[data-layout="tablet"] #selection-readout,
+body[data-layout="desktop"] #selection-readout {
+  margin-top: 4px;
+  font-size: 13px;
+  line-height: 1.3;
+}
+
+body[data-layout="tablet"] #aircraft-name,
+body[data-layout="desktop"] #aircraft-name {
+  margin-top: 8px;
+  font-size: 16px;
+}
+
+body[data-layout="desktop"] #planning-dock,
+body[data-layout="tablet"] #planning-dock {
+  left: max(8px, env(safe-area-inset-left));
 }

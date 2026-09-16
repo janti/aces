@@ -6,17 +6,102 @@ export const CAMERA_TUNING = {
   panThresholdPx: 12,
   buttonZoomFactor: 1.22,
   wheelZoom: 0.0014,
+  /** Pan is allowed only when zoom is this far above the overview fit. */
+  panZoomSlack: 1.05,
 } as const;
 
-export function clampZoom(zoom: number): number {
-  return Math.min(CAMERA_TUNING.maxZoom, Math.max(CAMERA_TUNING.minZoom, zoom));
+export function clampZoom(zoom: number, minZoom: number = CAMERA_TUNING.minZoom): number {
+  return Math.min(CAMERA_TUNING.maxZoom, Math.max(minZoom, zoom));
 }
 
 export function isPanGesture(dx: number, dy: number): boolean {
   return Math.hypot(dx, dy) >= CAMERA_TUNING.panThresholdPx;
 }
 
-export type CameraFitStrategy = "contain" | "readable";
+export function canPan(zoom: number, overviewZoom: number): boolean {
+  return zoom > overviewZoom * CAMERA_TUNING.panZoomSlack;
+}
+
+/**
+ * Phaser 4 `scrollX/Y` is not the top-left of the visible world. The view center is
+ * `scroll + viewport/2` regardless of zoom; the visible world then extends
+ * `viewport / (2 * zoom)` from that center.
+ */
+export function viewCenterFromScroll(
+  scrollX: number,
+  scrollY: number,
+  viewWidth: number,
+  viewHeight: number,
+): { x: number; y: number } {
+  return {
+    x: scrollX + viewWidth / 2,
+    y: scrollY + viewHeight / 2,
+  };
+}
+
+export function scrollForViewCenter(
+  centerX: number,
+  centerY: number,
+  viewWidth: number,
+  viewHeight: number,
+): { x: number; y: number } {
+  return {
+    x: centerX - viewWidth / 2,
+    y: centerY - viewHeight / 2,
+  };
+}
+
+export function cameraWorldView(
+  scrollX: number,
+  scrollY: number,
+  zoom: number,
+  viewWidth: number,
+  viewHeight: number,
+): { left: number; right: number; top: number; bottom: number } {
+  const safeZoom = Math.max(zoom, 0.01);
+  const center = viewCenterFromScroll(scrollX, scrollY, viewWidth, viewHeight);
+  const halfW = viewWidth / (2 * safeZoom);
+  const halfH = viewHeight / (2 * safeZoom);
+  return {
+    left: center.x - halfW,
+    right: center.x + halfW,
+    top: center.y - halfH,
+    bottom: center.y + halfH,
+  };
+}
+
+export function clampScroll(
+  scrollX: number,
+  scrollY: number,
+  zoom: number,
+  viewWidth: number,
+  viewHeight: number,
+  bounds: PixelBounds,
+): { x: number; y: number } {
+  const safeZoom = Math.max(zoom, 0.01);
+  return {
+    x: axisScroll(scrollX, viewWidth, safeZoom, bounds.minX, bounds.maxX - bounds.minX),
+    y: axisScroll(scrollY, viewHeight, safeZoom, bounds.minY, bounds.maxY - bounds.minY),
+  };
+}
+
+function axisScroll(
+  scroll: number,
+  viewPx: number,
+  zoom: number,
+  boardMin: number,
+  boardSize: number,
+): number {
+  const display = viewPx / zoom;
+  if (display >= boardSize) {
+    return boardMin + boardSize / 2 - viewPx / 2;
+  }
+  const minScroll = boardMin + (display - viewPx) / 2;
+  const maxScroll = boardMin + boardSize - (display + viewPx) / 2;
+  return Math.min(maxScroll, Math.max(minScroll, scroll));
+}
+
+export type CameraFitStrategy = "contain" | "readable" | "cover";
 
 export function fitZoom(
   viewWidth: number,
@@ -30,8 +115,12 @@ export function fitZoom(
   const boardWidth = Math.max(1, bounds.maxX - bounds.minX);
   const boardHeight = Math.max(1, bounds.maxY - bounds.minY);
   const contain = Math.min(usableWidth / boardWidth, usableHeight / boardHeight);
+  const cover = Math.max(usableWidth / boardWidth, usableHeight / boardHeight);
   if (strategy === "contain") {
     return clampZoom(contain);
+  }
+  if (strategy === "cover") {
+    return clampZoom(cover);
   }
   const readable = usableHeight / (boardHeight * 0.42);
   return clampZoom(Math.min(usableWidth / boardWidth, Math.max(contain, readable)));
@@ -58,6 +147,10 @@ export function cameraLookAt(
   };
 }
 
-export function zoomAt(current: number, factor: number): number {
-  return clampZoom(current * factor);
+export function zoomAt(current: number, factor: number, minZoom: number = CAMERA_TUNING.minZoom): number {
+  return clampZoom(current * factor, minZoom);
+}
+
+export function lerp(from: number, to: number, t: number): number {
+  return from + (to - from) * t;
 }

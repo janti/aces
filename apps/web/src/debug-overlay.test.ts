@@ -53,7 +53,7 @@ describe("debugAircraftLine", () => {
       energy: true,
     });
     expect(
-      debugAircraftLine(flags, { id: "camel-1", heading: 5, altitude: 2, energy: 1 }, "C1"),
-    ).toBe("C1 camel-1 H5 A2 E1");
+      debugAircraftLine(flags, { id: "camel-1", heading: 5, altitude: 2, energy: 1 }, "C1", 1),
+    ).toBe("C1 camel-1 H5 ALT 2 SCALE 1.00 E1");
   });
 });

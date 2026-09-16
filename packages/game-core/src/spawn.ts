@@ -1,5 +1,5 @@
 import type { AircraftDraft, Side } from "./battle";
-import { axialToOddQOffset, battleBoardHexes, isOnBattleBoard } from "./board";
+import { axialToOddQOffset, battleBoardHexes, frontLineRows, isOnBattleBoard } from "./board";
 import {
   DIRECTIONS,
   getNeighbor,
@@ -16,8 +16,13 @@ import type { SeededRng } from "./rng";
  * spawn later (facing, altitude bands, formations, edge safety).
  */
 export const SPAWN_TUNING = {
-  /** Odd-q cells kept empty along the board edge. */
+  /** Odd-q cells kept empty along the north/south rim. */
   edgeMargin: 2,
+  /**
+   * Inner column count used for spawn. Extra board width beyond this
+   * becomes empty flanks so a wider map does not shove aircraft to the rim.
+   */
+  baseColumns: 12,
   /** Exact hex distance between members of an `adjacent` force. */
   adjacentDistance: 1,
   /** Empty hexes between members of a `pair` flight. */
@@ -25,6 +30,10 @@ export const SPAWN_TUNING = {
   defaultAltitude: 2,
   defaultEnergy: 2,
   maxAttempts: 120,
+  /** Allied faces north or a north diagonal. */
+  alliedHeadings: [0, 1, 5] as const,
+  /** Central faces south or a south diagonal. */
+  centralHeadings: [2, 3, 4] as const,
 } as const;
 
 export type SpawnLayout = "scatter" | "adjacent" | "pair";
@@ -45,6 +54,12 @@ export interface SpawnForce {
 
 export type SpawnTuning = typeof SPAWN_TUNING;
 
+/** Column inset: original 12-wide margin, plus unused flanks on a wider board. */
+export function spawnColumnMargin(columns: number, tuning: SpawnTuning = SPAWN_TUNING): number {
+  const extra = Math.max(0, Math.floor((columns - tuning.baseColumns) / 2));
+  return tuning.edgeMargin + extra;
+}
+
 interface ForcePlacement {
   hexes: Hex[];
   reserved: Hex[];
@@ -52,11 +67,11 @@ interface ForcePlacement {
 }
 
 /**
- * Places forces onto a board. `scatter` picks any free hex.
- * `adjacent` keeps successive members exactly `adjacentDistance` apart.
- * `pair` is a flight: shared heading, one empty hex between members,
- * offset to the side so they fly as a pair. Same rng sequence yields
- * the same hexes and headings.
+ * Places forces onto a board. Allied spawn south of the front facing north;
+ * Central spawn north of the front facing south. `scatter` picks a free hex
+ * on that side. `adjacent` keeps successive members exactly `adjacentDistance`
+ * apart. `pair` is a flight: shared heading, one empty hex between members,
+ * offset to the side. Same rng sequence yields the same hexes and headings.
  */
 export function spawnForces(
   columns: number,
@@ -75,7 +90,7 @@ export function spawnForces(
       if (hexPos === undefined) {
         throw new Error(`Failed to place ${member.id}`);
       }
-      const heading = placement.heading ?? randomHeading(rng);
+      const heading = placement.heading ?? headingForSide(member.side, rng, tuning);
       placed.push({
         id: member.id,
         side: member.side,
@@ -99,11 +114,12 @@ function placeForce(
   rng: SeededRng,
   tuning: SpawnTuning,
 ): ForcePlacement {
+  const side = force.members[0]?.side ?? "allied";
   if (force.layout === "scatter") {
     const hexes: Hex[] = [];
     let taken = [...occupied];
-    for (let index = 0; index < force.members.length; index += 1) {
-      const hexPos = pickFreeHex(columns, rows, taken, rng, tuning);
+    for (const member of force.members) {
+      const hexPos = pickFreeHex(columns, rows, taken, rng, tuning, member.side);
       hexes.push(hexPos);
       taken = [...taken, hexPos];
     }
@@ -112,7 +128,7 @@ function placeForce(
 
   if (force.layout === "pair") {
     for (let attempt = 0; attempt < tuning.maxAttempts; attempt += 1) {
-      const flight = tryPairFlight(columns, rows, force.members.length, occupied, rng, tuning);
+      const flight = tryPairFlight(columns, rows, force.members.length, occupied, rng, tuning, side);
       if (flight !== undefined) {
         return flight;
       }
@@ -121,9 +137,9 @@ function placeForce(
   }
 
   for (let attempt = 0; attempt < tuning.maxAttempts; attempt += 1) {
-    const cluster = tryAdjacentCluster(columns, rows, force.members.length, occupied, rng, tuning);
+    const cluster = tryAdjacentCluster(columns, rows, force.members.length, occupied, rng, tuning, side);
     if (cluster !== undefined) {
-      return { hexes: cluster, reserved: cluster, heading: undefined };
+      return { hexes: cluster, reserved: cluster, heading: headingForSide(side, rng, tuning) };
     }
   }
   throw new Error("Failed to place an adjacent flight");
@@ -136,8 +152,9 @@ function tryPairFlight(
   occupied: readonly Hex[],
   rng: SeededRng,
   tuning: SpawnTuning,
+  side: Side,
 ): ForcePlacement | undefined {
-  const heading = randomHeading(rng);
+  const heading = headingForSide(side, rng, tuning);
   if (count <= 0) {
     return { hexes: [], reserved: [], heading };
   }
@@ -149,7 +166,7 @@ function tryPairFlight(
     return undefined;
   }
 
-  const lead = pick(freeHexes(columns, rows, occupied, tuning), rng);
+  const lead = pick(freeHexes(columns, rows, occupied, tuning, side), rng);
   if (lead === undefined) {
     return undefined;
   }
@@ -166,7 +183,7 @@ function tryPairFlight(
     }
     const wing = getNeighbor(cursor, offset);
     const needed = [...gaps, wing];
-    if (needed.some((hexPos) => !isOpen(hexPos, [...occupied, ...reserved], columns, rows, tuning))) {
+    if (needed.some((hexPos) => !isOpen(hexPos, [...occupied, ...reserved], columns, rows, tuning, side))) {
       return undefined;
     }
     hexes.push(wing);
@@ -183,6 +200,7 @@ function tryAdjacentCluster(
   occupied: readonly Hex[],
   rng: SeededRng,
   tuning: SpawnTuning,
+  side: Side,
 ): Hex[] | undefined {
   const cluster: Hex[] = [];
   const taken = [...occupied];
@@ -190,8 +208,8 @@ function tryAdjacentCluster(
     const previous = cluster[index - 1];
     const candidates =
       previous === undefined
-        ? freeHexes(columns, rows, taken, tuning)
-        : freeHexes(columns, rows, taken, tuning).filter(
+        ? freeHexes(columns, rows, taken, tuning, side)
+        : freeHexes(columns, rows, taken, tuning, side).filter(
             (hexPos) => hexDistance(hexPos, previous) === tuning.adjacentDistance,
           );
     const next = pick(candidates, rng);
@@ -210,8 +228,9 @@ function pickFreeHex(
   occupied: readonly Hex[],
   rng: SeededRng,
   tuning: SpawnTuning,
+  side: Side,
 ): Hex {
-  const hexPos = pick(freeHexes(columns, rows, occupied, tuning), rng);
+  const hexPos = pick(freeHexes(columns, rows, occupied, tuning, side), rng);
   if (hexPos === undefined) {
     throw new Error("No free hex remains on the board");
   }
@@ -224,8 +243,12 @@ function isOpen(
   columns: number,
   rows: number,
   tuning: SpawnTuning,
+  side: Side,
 ): boolean {
-  if (!isInsideMargin(h, columns, rows, tuning.edgeMargin)) {
+  if (!isInsideMargin(h, columns, rows, tuning)) {
+    return false;
+  }
+  if (!isOnOwnSideOfFront(h, side, rows)) {
     return false;
   }
   return occupied.every((taken) => !hexEquals(taken, h));
@@ -236,23 +259,38 @@ function freeHexes(
   rows: number,
   occupied: readonly Hex[],
   tuning: SpawnTuning,
+  side: Side,
 ): Hex[] {
-  return battleBoardHexes(columns, rows).filter((hexPos) => isOpen(hexPos, occupied, columns, rows, tuning));
+  return battleBoardHexes(columns, rows).filter((hexPos) => isOpen(hexPos, occupied, columns, rows, tuning, side));
 }
 
-function isInsideMargin(h: Hex, columns: number, rows: number, margin: number): boolean {
+function isInsideMargin(h: Hex, columns: number, rows: number, tuning: SpawnTuning): boolean {
   if (!isOnBattleBoard(h, columns, rows)) {
     return false;
   }
-  if (margin <= 0) {
-    return true;
-  }
+  const rowMargin = tuning.edgeMargin;
+  const colMargin = spawnColumnMargin(columns, tuning);
   const { col, row } = axialToOddQOffset(h);
-  return col >= margin && col < columns - margin && row >= margin && row < rows - margin;
+  return (
+    col >= colMargin &&
+    col < columns - colMargin &&
+    row >= rowMargin &&
+    row < rows - rowMargin
+  );
 }
 
-function randomHeading(rng: SeededRng): Direction {
-  return DIRECTIONS[rng.nextInt(DIRECTIONS.length)] ?? 0;
+function isOnOwnSideOfFront(h: Hex, side: Side, boardRows: number): boolean {
+  const { row } = axialToOddQOffset(h);
+  const front = frontLineRows(boardRows);
+  if (side === "allied") {
+    return row > front.southTrench;
+  }
+  return row < front.northTrench;
+}
+
+function headingForSide(side: Side, rng: SeededRng, tuning: SpawnTuning): Direction {
+  const options = side === "allied" ? tuning.alliedHeadings : tuning.centralHeadings;
+  return pick(options, rng) ?? (side === "allied" ? 0 : 3);
 }
 
 function pick<T>(items: readonly T[], rng: SeededRng): T | undefined {

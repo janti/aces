@@ -1,4 +1,4 @@
-import { battleBoardHexes, hex, isOnBattleBoard, type Hex } from "@aces/game-core";
+import { battleBoardHexes, DIRECTIONS, getNeighbor, hex, isOnBattleBoard, type Hex } from "@aces/game-core";
 
 export interface PixelPoint {
   x: number;
@@ -70,6 +70,78 @@ export function boardPixelBounds(hexes: readonly Hex[], size: number): PixelBoun
   }
 
   return { minX, minY, maxX, maxY };
+}
+
+/** Off-board neighbors of the playable hexes, used to paint half-hexes on the rim. */
+export function fringeHexes(board: readonly Hex[], columns: number, rows: number): Hex[] {
+  const onBoard = new Set(board.map((h) => `${String(h.q)}:${String(h.r)}`));
+  const fringe = new Map<string, Hex>();
+  for (const h of board) {
+    for (const direction of DIRECTIONS) {
+      const neighbor = getNeighbor(h, direction);
+      const key = `${String(neighbor.q)}:${String(neighbor.r)}`;
+      if (onBoard.has(key) || fringe.has(key)) {
+        continue;
+      }
+      if (isOnRectangularBoard(neighbor, columns, rows)) {
+        continue;
+      }
+      fringe.set(key, neighbor);
+    }
+  }
+  return [...fringe.values()];
+}
+
+/** Sutherland–Hodgman clip of a polygon against an axis-aligned rectangle. */
+export function clipPolygonToRect(points: readonly PixelPoint[], rect: PixelBounds): PixelPoint[] {
+  let output = [...points];
+  output = clipAgainst(output, (point) => point.x >= rect.minX, (a, b) => intersectVertical(a, b, rect.minX));
+  output = clipAgainst(output, (point) => point.x <= rect.maxX, (a, b) => intersectVertical(a, b, rect.maxX));
+  output = clipAgainst(output, (point) => point.y >= rect.minY, (a, b) => intersectHorizontal(a, b, rect.minY));
+  output = clipAgainst(output, (point) => point.y <= rect.maxY, (a, b) => intersectHorizontal(a, b, rect.maxY));
+  return output;
+}
+
+function clipAgainst(
+  input: readonly PixelPoint[],
+  inside: (point: PixelPoint) => boolean,
+  intersect: (from: PixelPoint, to: PixelPoint) => PixelPoint,
+): PixelPoint[] {
+  if (input.length === 0) {
+    return [];
+  }
+  const output: PixelPoint[] = [];
+  const last = input[input.length - 1];
+  if (last === undefined) {
+    return [];
+  }
+  let previous = last;
+  for (const current of input) {
+    const currentInside = inside(current);
+    const previousInside = inside(previous);
+    if (currentInside) {
+      if (!previousInside) {
+        output.push(intersect(previous, current));
+      }
+      output.push(current);
+    } else if (previousInside) {
+      output.push(intersect(previous, current));
+    }
+    previous = current;
+  }
+  return output;
+}
+
+function intersectVertical(a: PixelPoint, b: PixelPoint, x: number): PixelPoint {
+  const span = b.x - a.x;
+  const t = Math.abs(span) < 1e-9 ? 0 : (x - a.x) / span;
+  return { x, y: a.y + t * (b.y - a.y) };
+}
+
+function intersectHorizontal(a: PixelPoint, b: PixelPoint, y: number): PixelPoint {
+  const span = b.y - a.y;
+  const t = Math.abs(span) < 1e-9 ? 0 : (y - a.y) / span;
+  return { x: a.x + t * (b.x - a.x), y };
 }
 
 function cubeRound(fracQ: number, fracR: number): Hex {

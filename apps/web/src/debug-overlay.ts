@@ -129,6 +129,7 @@ export function debugAircraftLine(
   flags: DebugFlags,
   aircraft: { id: string; heading: number; altitude: number; energy: number },
   callsign: string,
+  visualScale?: number,
 ): string {
   const parts: string[] = [callsign];
   if (flags.ids) {
@@ -138,7 +139,10 @@ export function debugAircraftLine(
     parts.push(`H${String(aircraft.heading)}`);
   }
   if (flags.altitude) {
-    parts.push(`A${String(aircraft.altitude)}`);
+    parts.push(`ALT ${String(aircraft.altitude)}`);
+    if (visualScale !== undefined) {
+      parts.push(`SCALE ${visualScale.toFixed(2)}`);
+    }
   }
   if (flags.energy) {
     parts.push(`E${String(aircraft.energy)}`);

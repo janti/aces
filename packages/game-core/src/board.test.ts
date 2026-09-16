@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { axialToOddQOffset, battleBoardHexes, isOnBattleBoard, oddQOffsetToAxial } from "./board";
+import { axialToOddQOffset, battleBoardHexes, frontLineRows, isOnBattleBoard, oddQOffsetToAxial } from "./board";
 import { hex } from "./hex";
 
 describe("odd-q battle board", () => {
@@ -17,5 +17,14 @@ describe("odd-q battle board", () => {
 
   it("round-trips offset coordinates", () => {
     expect(axialToOddQOffset(oddQOffsetToAxial(5, 9))).toEqual({ col: 5, row: 9 });
+  });
+
+  it("places two trench rows with two hexes of no-man's-land on a 16-row board", () => {
+    expect(frontLineRows(16)).toEqual({
+      northTrench: 6,
+      noManNorth: 7,
+      noManSouth: 8,
+      southTrench: 9,
+    });
   });
 });

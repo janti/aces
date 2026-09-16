@@ -33,3 +33,22 @@ export function battleBoardHexes(columns: number, rows: number): Hex[] {
   }
   return hexes;
 }
+
+/** Odd-q rows of the two trench belts and the no-man's-land between them. */
+export interface FrontLineRows {
+  northTrench: number;
+  noManNorth: number;
+  noManSouth: number;
+  southTrench: number;
+}
+
+export function frontLineRows(boardRows: number): FrontLineRows {
+  const noManNorth = Math.floor(boardRows / 2) - 1;
+  const noManSouth = Math.floor(boardRows / 2);
+  return {
+    northTrench: noManNorth - 1,
+    noManNorth,
+    noManSouth,
+    southTrench: noManSouth + 1,
+  };
+}

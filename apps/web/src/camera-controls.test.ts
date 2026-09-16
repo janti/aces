@@ -1,5 +1,18 @@
 import { describe, expect, it } from "vitest";
-import { cameraLookAt, clampZoom, CAMERA_TUNING, fitZoom, isPanGesture, zoomAt } from "./camera-controls";
+import {
+  boardCenter,
+  cameraLookAt,
+  cameraWorldView,
+  canPan,
+  clampScroll,
+  clampZoom,
+  CAMERA_TUNING,
+  fitZoom,
+  isPanGesture,
+  scrollForViewCenter,
+  viewCenterFromScroll,
+  zoomAt,
+} from "./camera-controls";
 
 describe("camera controls", () => {
   it("clamps zoom into the tunable range", () => {
@@ -39,6 +52,17 @@ describe("camera controls", () => {
     expect(zoom).toBeLessThan(0.4);
   });
 
+  it("covers a tall board so the map fills a wide play area", () => {
+    const zoom = fitZoom(
+      800,
+      500,
+      { minX: 0, minY: 0, maxX: 400, maxY: 800 },
+      { left: 0, right: 0, top: 0, bottom: 0 },
+      "cover",
+    );
+    expect(zoom).toBeCloseTo(2);
+  });
+
   it("uses a readable phone zoom that fills more of a short landscape screen", () => {
     const zoom = fitZoom(
       844,
@@ -59,5 +83,51 @@ describe("camera controls", () => {
     );
     expect(look.x).toBe(50);
     expect(look.y).toBe(200);
+  });
+
+  it("locks pan at the overview zoom and allows it after zooming in", () => {
+    expect(canPan(1, 1)).toBe(false);
+    expect(canPan(1.02, 1)).toBe(false);
+    expect(canPan(1.22, 1)).toBe(true);
+  });
+
+  it("centers the board when the view is larger than the map", () => {
+    const bounds = { minX: 0, minY: 0, maxX: 400, maxY: 400 };
+    expect(clampScroll(0, 0, 1, 800, 500, bounds)).toEqual({ x: -200, y: -50 });
+  });
+
+  it("clamps Phaser scroll so a zoomed view stops at the board edges", () => {
+    const bounds = { minX: 100, minY: 50, maxX: 2100, maxY: 1050 };
+    const viewW = 800;
+    const viewH = 500;
+    const zoom = 2;
+    const left = clampScroll(-9999, -9999, zoom, viewW, viewH, bounds);
+    const visLeft = cameraWorldView(left.x, left.y, zoom, viewW, viewH);
+    expect(visLeft.left).toBeCloseTo(100);
+    expect(visLeft.top).toBeCloseTo(50);
+
+    const right = clampScroll(9999, 9999, zoom, viewW, viewH, bounds);
+    const visRight = cameraWorldView(right.x, right.y, zoom, viewW, viewH);
+    expect(visRight.right).toBeCloseTo(2100);
+    expect(visRight.bottom).toBeCloseTo(1050);
+  });
+
+  it("does not let a zoom-below-1 camera slide off the left of the board", () => {
+    const bounds = { minX: 0, minY: 0, maxX: 2000, maxY: 1000 };
+    const zoom = 0.7;
+    const left = clampScroll(-9999, 0, zoom, 800, 500, bounds);
+    expect(cameraWorldView(left.x, left.y, zoom, 800, 500).left).toBeCloseTo(0);
+  });
+
+  it("keeps a board-centered camera centered after zooming in", () => {
+    const bounds = { minX: 0, minY: 0, maxX: 2000, maxY: 1200 };
+    const viewW = 800;
+    const viewH = 500;
+    const center = boardCenter(bounds);
+    const fitted = scrollForViewCenter(center.x, center.y, viewW, viewH);
+    const zoomed = clampScroll(fitted.x, fitted.y, 1.6, viewW, viewH, bounds);
+    const after = viewCenterFromScroll(zoomed.x, zoomed.y, viewW, viewH);
+    expect(after.x).toBeCloseTo(center.x);
+    expect(after.y).toBeCloseTo(center.y);
   });
 });

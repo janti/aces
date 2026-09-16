@@ -1,6 +1,6 @@
 # Playtesting
 
-Milestone 1: 1v1 or 2v2 dogfight on a 12×16 board. Touch-first, with phone-landscape / tablet / desktop layouts.
+Milestone 1: 1v1 or 2v2 dogfight on a 28×16 board. Touch-first, with phone-landscape / tablet / desktop layouts.
 
 ```bash
 pnpm install
@@ -13,7 +13,7 @@ pnpm dev
 
 `pnpm dev` is the documented command that starts the web game (usually `http://localhost:5173`).
 
-DEBUG (optional, not the player UI): tap **DEBUG** or open `http://localhost:5173/?debug=1`. `?aiDebug=1` still works. Checkboxes cover axial hexes, aircraft IDs, heading, altitude, energy, planned paths (including AI), all firing arcs, execution step, RNG seed, and AI scores.
+DEBUG (optional, not the player UI): tap **DEBUG** or open `http://localhost:5173/?debug=1`. `?aiDebug=1` still works. Checkboxes cover axial hexes, aircraft IDs, heading, altitude + visual scale, energy, planned paths (including AI), all firing arcs, execution step, RNG seed, and AI scores. Presentation-only layouts: `?altDemo=1` (ALT 0–4) and `?combatDemo=1` (head-on firing feel), also as buttons in the debug panel.
 
 ## How to play a match
 
@@ -24,8 +24,8 @@ DEBUG (optional, not the player UI): tap **DEBUG** or open `http://localhost:517
 - EXECUTE is enabled only when every surviving Camel has an order. Player and AI orders then resolve on the same timeline.
 - Tracers, shot quality, HIT / MISS, and component labels play after each step. A wreck stops flying.
 - Victory: every enemy destroyed or off the map. Defeat: every Camel destroyed or off the map. One remaining Camel can still win.
-- Drag the map to pan. Use **+ / − / FIT** to zoom (pinch also works). Essential play is tap-only: tap a Camel, tap a maneuver, tap EXECUTE.
-- RESTART starts a new random layout of the same mode and remembered difficulty. Aircraft spawn inset from the rim. In 2v2 each side is a pair: same heading, one empty hex between the two aircraft. Combat from a given `BattleState.seed` stays deterministic; RESTART itself uses a new seed.
+- Drag the map to pan only after zooming in. At FIT the whole board is visible and stays locked. Zoom stays centered on the map; pan cannot leave the hexes. Use **MENU** for **+ / − / FIT**, RESTART, 1v1, and DEBUG (pinch also zooms). Aircraft info is a top-left card that **HIDE** collapses to a phase chip. Essential play is tap-only: tap a Camel, tap a maneuver, tap EXECUTE.
+- RESTART starts a new random layout of the same mode and remembered difficulty. Camels spawn south of the front facing up or up-diagonal; Albatros spawn north facing down or down-diagonal. Extra map width stays as empty flanks; aircraft stay inset from the rim. In 2v2 each side is a pair: same heading, one empty hex between the two aircraft. Combat from a given `BattleState.seed` stays deterministic; RESTART itself uses a new seed.
 
 ## Playtest checklist
 

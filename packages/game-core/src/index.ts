@@ -89,9 +89,11 @@ export type {
 export {
   axialToOddQOffset,
   battleBoardHexes,
+  frontLineRows,
   isOnBattleBoard,
   oddQOffsetToAxial,
 } from "./board";
+export type { FrontLineRows } from "./board";
 
 export { createRng, createSequenceRng } from "./rng";
 export type { SeededRng } from "./rng";
@@ -133,7 +135,7 @@ export {
 } from "./outcome";
 export type { BattleOutcome, BattleResult, SideExit } from "./outcome";
 
-export { spawnForces, SPAWN_TUNING } from "./spawn";
+export { spawnColumnMargin, spawnForces, SPAWN_TUNING } from "./spawn";
 export type { SpawnForce, SpawnLayout, SpawnMember, SpawnTuning } from "./spawn";
 
 export {

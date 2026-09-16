@@ -5,33 +5,50 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <title>Aces Over the Front</title>
   </head>
-  <body class="picking-scenario">
+  <body class="picking-scenario hud-collapsed chrome-collapsed">
     <div id="game-container"></div>
     <div id="hud">
-      <div id="title">Aces Over the Front</div>
-      <div id="turn-readout">Turn 1  Planning</div>
-      <div id="battle-status">Planning — tap a Camel, pick a maneuver, EXECUTE</div>
-      <div id="order-roster"></div>
-      <div id="selection-readout">Tap a hex or aircraft</div>
-      <div id="aircraft-name"></div>
-      <div id="aircraft-stats"></div>
-      <div id="maneuver-preview"></div>
-      <div id="firing-readout"></div>
+      <div id="hud-header">
+        <div id="phase-chip">PLANNING</div>
+        <button id="hud-toggle" type="button" aria-expanded="false" aria-controls="hud-body">INFO</button>
+      </div>
+      <div id="hud-body">
+        <div id="title">Aces Over the Front</div>
+        <div id="turn-readout">Turn 1  Planning</div>
+        <div id="battle-status">Planning — tap a Camel, pick a maneuver, EXECUTE</div>
+        <div id="order-roster"></div>
+        <div id="selection-readout">Tap a hex or aircraft</div>
+        <div id="aircraft-name"></div>
+        <div id="aircraft-stats"></div>
+        <div id="maneuver-preview"></div>
+        <div id="firing-readout"></div>
+      </div>
     </div>
-    <div id="chrome-buttons">
-      <button id="reset-btn" type="button">RESTART</button>
-      <button id="change-battle-btn" type="button">1v1 / 2v2</button>
-      <button id="debug-toggle-btn" type="button">DEBUG</button>
-    </div>
-    <div id="camera-controls">
-      <button id="zoom-out-btn" type="button" aria-label="Zoom out">−</button>
-      <button id="zoom-fit-btn" type="button">FIT</button>
-      <button id="zoom-in-btn" type="button" aria-label="Zoom in">+</button>
+    <div id="chrome">
+      <div id="chrome-header">
+        <button id="chrome-toggle" type="button" aria-expanded="false" aria-controls="chrome-body">MENU</button>
+      </div>
+      <div id="chrome-body">
+        <div id="camera-controls">
+          <button id="zoom-out-btn" type="button" aria-label="Zoom out">−</button>
+          <button id="zoom-fit-btn" type="button">FIT</button>
+          <button id="zoom-in-btn" type="button" aria-label="Zoom in">+</button>
+        </div>
+        <div id="chrome-buttons">
+          <button id="reset-btn" type="button">RESTART</button>
+          <button id="change-battle-btn" type="button">1v1 / 2v2</button>
+          <button id="debug-toggle-btn" type="button">DEBUG</button>
+        </div>
+      </div>
     </div>
     <aside id="debug-panel" hidden>
       <div id="debug-panel-title">Debug</div>
       <div id="debug-meta"></div>
       <form id="debug-flags"></form>
+      <div id="debug-demos">
+        <button id="alt-demo-btn" type="button">Altitude demo</button>
+        <button id="combat-demo-btn" type="button">Combat feel demo</button>
+      </div>
       <pre id="ai-debug" hidden></pre>
     </aside>
     <div id="scenario-picker">

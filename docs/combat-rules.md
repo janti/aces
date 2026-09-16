@@ -35,7 +35,7 @@ Camel agility 3: cheaper hard turns; its `maneuverIds` include tight turns. Alba
 
 ## Starting positions
 
-`spawnForces` in `game-core` places aircraft with a seeded RNG (`SPAWN_TUNING`). Layouts: `scatter` (any free hex), `adjacent` (successive members exactly one hex apart), and `pair` (a flight: shared heading, one empty hex between members, offset to the side). 1v1 uses `scatter`. 2v2 places each side as a `pair` at a random board position; the two flights may face different headings. Neither side spawns in the outer `edgeMargin` (2) odd-q cells. Same seed repeats the same layout. Extra rules (facing bands, formations) belong in `SPAWN_TUNING`.
+`spawnForces` in `game-core` places aircraft with a seeded RNG (`SPAWN_TUNING`). Allied start south of the front (`frontLineRows`) facing north or a north diagonal (0 / 1 / 5). Central start north of the front facing south or a south diagonal (2 / 3 / 4). Layouts: `scatter` (free hex on that side), `adjacent` (successive members exactly one hex apart), and `pair` (a flight: shared heading, one empty hex between members, offset to the side). 1v1 uses `scatter`. 2v2 places each side as a `pair`. Neither side spawns in the outer `edgeMargin` (2) rows; extra board width beyond `baseColumns` (12) stays empty flank (`spawnColumnMargin`). Same seed repeats the same layout.
 
 ## Orders and simultaneous resolution
 
@@ -61,7 +61,7 @@ Ammo is abstract. Milestone 1 fighters start with `maxAmmo` 10. Each shot consum
 
 Each living shooter fires at most once per step (best quality, then closest range, then target id). Shots for the step are collected from living aircraft, then resolved in shooter-id order. A target destroyed by an earlier shot in that order still receives a `FireEvent` if the shooter already committed, but takes no further hit. Destroyed aircraft do not move or fire on later steps.
 
-If a living aircraft's hex is off the 12×16 odd-q board after a step, it **disengages**. A `DisengagedEvent` is emitted and it no longer moves or fires.
+If a living aircraft's hex is off the 28×16 odd-q board after a step, it **disengages**. A `DisengagedEvent` is emitted and it no longer moves or fires.
 
 ## Victory and defeat
 

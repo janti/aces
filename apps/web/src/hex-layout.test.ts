@@ -1,9 +1,12 @@
 import { getNeighbor, hex, hexEquals } from "@aces/game-core";
 import { describe, expect, it } from "vitest";
+import { BOARD_COLUMNS, BOARD_ROWS } from "./config";
 import {
   axialToOddQOffset,
   boardPixelBounds,
+  clipPolygonToRect,
   createRectangularBoard,
+  fringeHexes,
   hexToPixel,
   isOnRectangularBoard,
   oddQOffsetToAxial,
@@ -33,12 +36,11 @@ describe("hexToPixel / pixelToHex", () => {
 });
 
 describe("rectangular odd-q board", () => {
-  it("creates 12×16 hexes", () => {
-    const board = createRectangularBoard(12, 16);
-    expect(board).toHaveLength(192);
-    expect(oddQOffsetToAxial(0, 0)).toEqual(hex(0, 0));
-    expect(isOnRectangularBoard(hex(0, 0), 12, 16)).toBe(true);
-    expect(isOnRectangularBoard(hex(99, 99), 12, 16)).toBe(false);
+  it("creates a 28×16 play board", () => {
+    const board = createRectangularBoard(BOARD_COLUMNS, BOARD_ROWS);
+    expect(board).toHaveLength(448);
+    expect(isOnRectangularBoard(hex(0, 0), BOARD_COLUMNS, BOARD_ROWS)).toBe(true);
+    expect(isOnRectangularBoard(hex(99, 99), BOARD_COLUMNS, BOARD_ROWS)).toBe(false);
   });
 
   it("converts offset coordinates both ways", () => {
@@ -50,5 +52,41 @@ describe("rectangular odd-q board", () => {
     const bounds = boardPixelBounds(createRectangularBoard(12, 16), SIZE);
     expect(bounds.maxX).toBeGreaterThan(bounds.minX);
     expect(bounds.maxY).toBeGreaterThan(bounds.minY);
+  });
+
+  it("lists off-board fringe hexes around a rectangle", () => {
+    const board = createRectangularBoard(4, 3);
+    const fringe = fringeHexes(board, 4, 3);
+    expect(fringe.length).toBeGreaterThan(0);
+    expect(fringe.every((h) => !isOnRectangularBoard(h, 4, 3))).toBe(true);
+  });
+});
+
+describe("clipPolygonToRect", () => {
+  it("keeps a square that already sits inside the rect", () => {
+    const clipped = clipPolygonToRect(
+      [
+        { x: 1, y: 1 },
+        { x: 3, y: 1 },
+        { x: 3, y: 3 },
+        { x: 1, y: 3 },
+      ],
+      { minX: 0, minY: 0, maxX: 4, maxY: 4 },
+    );
+    expect(clipped).toHaveLength(4);
+  });
+
+  it("cuts a square down to the overlapping half", () => {
+    const clipped = clipPolygonToRect(
+      [
+        { x: 0, y: 0 },
+        { x: 4, y: 0 },
+        { x: 4, y: 2 },
+        { x: 0, y: 2 },
+      ],
+      { minX: 2, minY: 0, maxX: 6, maxY: 2 },
+    );
+    expect(clipped.length).toBeGreaterThanOrEqual(4);
+    expect(clipped.every((point) => point.x >= 2 - 1e-6)).toBe(true);
   });
 });

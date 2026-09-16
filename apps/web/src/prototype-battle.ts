@@ -1,11 +1,15 @@
 import {
+  createAircraft,
   createBattle,
   createRng,
+  oddQOffsetToAxial,
   spawnForces,
   type BattleState,
 } from "@aces/game-core";
 import { ALBATROS_DV, SOPWITH_CAMEL } from "@aces/game-data";
 import { BOARD_COLUMNS, BOARD_ROWS } from "./config";
+
+export type DebugBattleKind = "altitude" | "combat";
 
 export const SCENARIO_KINDS = ["1v1", "2v2"] as const;
 export type ScenarioKind = (typeof SCENARIO_KINDS)[number];
@@ -49,7 +53,7 @@ function oneVOneForces() {
     },
     {
       layout: "scatter" as const,
-      members: [albatros("albatros-1", 3)],
+      members: [albatros("albatros-1")],
     },
   ];
 }
@@ -62,7 +66,7 @@ function twoVTwoForces() {
     },
     {
       layout: "pair" as const,
-      members: [albatros("albatros-1", 3), albatros("albatros-2")],
+      members: [albatros("albatros-1"), albatros("albatros-2")],
     },
   ];
 }
@@ -78,13 +82,65 @@ function camel(id: string) {
   };
 }
 
-function albatros(id: string, altitude = 2) {
+function albatros(id: string) {
   return {
     id,
     side: "central" as const,
     typeId: ALBATROS_DV.id,
-    altitude,
+    altitude: 2,
     energy: 2,
     ammo: ALBATROS_DV.maxAmmo,
   };
+}
+
+/** Debug-only layout: five aircraft at ALT 0–4, spaced on the board. */
+export function createAltitudeDemoBattle(seed = 1): BattleState {
+  return createBattle({
+    columns: BOARD_COLUMNS,
+    rows: BOARD_ROWS,
+    seed,
+    aircraft: [0, 1, 2, 3, 4].map((altitude) =>
+      createAircraft({
+        id: altitude % 2 === 0 ? `camel-alt-${String(altitude)}` : `albatros-alt-${String(altitude)}`,
+        side: altitude % 2 === 0 ? "allied" : "central",
+        typeId: altitude % 2 === 0 ? SOPWITH_CAMEL.id : ALBATROS_DV.id,
+        hex: oddQOffsetToAxial(8 + altitude * 2, 11),
+        heading: 0,
+        altitude,
+        energy: 2,
+        ammo: 10,
+      }),
+    ),
+  });
+}
+
+/** Debug-only head-on pair for presentation combat playback. */
+export function createCombatFeelDemoBattle(seed = 1): BattleState {
+  return createBattle({
+    columns: BOARD_COLUMNS,
+    rows: BOARD_ROWS,
+    seed,
+    aircraft: [
+      createAircraft({
+        id: "camel-1",
+        side: "allied",
+        typeId: SOPWITH_CAMEL.id,
+        hex: oddQOffsetToAxial(14, 12),
+        heading: 0,
+        altitude: 2,
+        energy: 2,
+        ammo: SOPWITH_CAMEL.maxAmmo,
+      }),
+      createAircraft({
+        id: "albatros-1",
+        side: "central",
+        typeId: ALBATROS_DV.id,
+        hex: oddQOffsetToAxial(14, 3),
+        heading: 3,
+        altitude: 2,
+        energy: 2,
+        ammo: ALBATROS_DV.maxAmmo,
+      }),
+    ],
+  });
 }

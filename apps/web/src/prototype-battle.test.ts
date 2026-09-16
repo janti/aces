@@ -1,7 +1,7 @@
-import { axialToOddQOffset, hexDistance, isOnBattleBoard, livingAircraft, SPAWN_TUNING } from "@aces/game-core";
+import { axialToOddQOffset, frontLineRows, hexDistance, isOnBattleBoard, livingAircraft, spawnColumnMargin, SPAWN_TUNING } from "@aces/game-core";
 import { SOPWITH_CAMEL } from "@aces/game-data";
 import { describe, expect, it } from "vitest";
-import { createPrototypeBattle } from "./prototype-battle";
+import { createAltitudeDemoBattle, createPrototypeBattle } from "./prototype-battle";
 
 describe("createPrototypeBattle", () => {
   it("builds a 1v1 Camel vs Albatros", () => {
@@ -14,6 +14,8 @@ describe("createPrototypeBattle", () => {
       true,
     );
     expect(state.seed).toBe(1);
+    expectFrontFacing(state);
+    expectSameStartingAltitude(state);
   });
 
   it("builds a 2v2 with each side as a pair flight", () => {
@@ -30,12 +32,41 @@ describe("createPrototypeBattle", () => {
     expect(state.aircraft.every((aircraft) => isInset(aircraft.hex, state.columns, state.rows))).toBe(
       true,
     );
+    expectFrontFacing(state);
+    expectSameStartingAltitude(state);
   });
 
   it("repeats the same start for the same seed", () => {
     expect(createPrototypeBattle("2v2", 9)).toEqual(createPrototypeBattle("2v2", 9));
   });
+
+  it("builds an altitude demo with ALT 0–4 on the board", () => {
+    const state = createAltitudeDemoBattle(1);
+    expect(state.aircraft.map((aircraft) => aircraft.altitude)).toEqual([0, 1, 2, 3, 4]);
+    expect(
+      state.aircraft.every((aircraft) => isOnBattleBoard(aircraft.hex, state.columns, state.rows)),
+    ).toBe(true);
+  });
 });
+
+function expectSameStartingAltitude(state: ReturnType<typeof createPrototypeBattle>): void {
+  const altitudes = state.aircraft.map((aircraft) => aircraft.altitude);
+  expect(new Set(altitudes).size).toBe(1);
+}
+
+function expectFrontFacing(state: ReturnType<typeof createPrototypeBattle>): void {
+  const front = frontLineRows(state.rows);
+  for (const aircraft of state.aircraft) {
+    const { row } = axialToOddQOffset(aircraft.hex);
+    if (aircraft.side === "allied") {
+      expect(row).toBeGreaterThan(front.southTrench);
+      expect(SPAWN_TUNING.alliedHeadings).toContain(aircraft.heading);
+    } else {
+      expect(row).toBeLessThan(front.northTrench);
+      expect(SPAWN_TUNING.centralHeadings).toContain(aircraft.heading);
+    }
+  }
+}
 
 function expectPair(aircraft: ReturnType<typeof livingAircraft>): void {
   const first = aircraft[0];
@@ -55,6 +86,7 @@ function isInset(
   rows: number,
 ): boolean {
   const { col, row } = axialToOddQOffset(hexPos);
-  const margin = SPAWN_TUNING.edgeMargin;
-  return col >= margin && col < columns - margin && row >= margin && row < rows - margin;
+  const colMargin = spawnColumnMargin(columns);
+  const rowMargin = SPAWN_TUNING.edgeMargin;
+  return col >= colMargin && col < columns - colMargin && row >= rowMargin && row < rows - rowMargin;
 }

@@ -37,7 +37,7 @@ export function renderManeuverBar(
 }
 
 function formatDeltas(result: ManeuverResult): string {
-  const altitude = formatDelta("A", result.altitudeDelta);
+  const altitude = formatDelta("ALT", result.altitudeDelta);
   const energy = formatDelta("E", result.energyDelta);
   return `${altitude}  ${energy}`;
 }
