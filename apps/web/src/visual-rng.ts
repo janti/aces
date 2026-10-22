@@ -6,6 +6,13 @@ export interface VisualRng {
   nextInt(maxExclusive: number): number;
 }
 
+/** Mix the battle seed into a separate visual stream (terrain, tracers, audio salt). */
+export const VISUAL_SEED_XOR = 0x5e0d51ed;
+
+export function presentationSeed(battleSeed: number): number {
+  return (battleSeed ^ VISUAL_SEED_XOR) >>> 0;
+}
+
 export function createVisualRng(seed: number): VisualRng {
   let state = seed >>> 0;
   const next = (): number => {

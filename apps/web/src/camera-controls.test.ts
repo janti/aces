@@ -85,6 +85,30 @@ describe("camera controls", () => {
     expect(look.y).toBe(200);
   });
 
+  it("shifts look-at so a bottom dock does not cover the board center", () => {
+    const look = cameraLookAt(
+      { minX: 0, minY: 0, maxX: 400, maxY: 400 },
+      { left: 0, right: 0, top: 0, bottom: 128 },
+      1,
+    );
+    expect(look.x).toBe(200);
+    expect(look.y).toBe(264);
+  });
+
+  it("places the playable board bottom on the dock edge at contain zoom", () => {
+    const bounds = { minX: 0, minY: 0, maxX: 400, maxY: 400 };
+    const insets = { left: 0, right: 0, top: 0, bottom: 128 };
+    const viewW = 800;
+    const viewH = 500;
+    const zoom = fitZoom(viewW, viewH, bounds, insets, "contain");
+    const look = cameraLookAt(bounds, insets, zoom);
+    const scroll = scrollForViewCenter(look.x, look.y, viewW, viewH);
+    const view = cameraWorldView(scroll.x, scroll.y, zoom, viewW, viewH);
+    const dockWorldY = view.bottom - insets.bottom / zoom;
+    expect(bounds.maxY).toBeCloseTo(dockWorldY);
+    expect(view.bottom).toBeGreaterThan(bounds.maxY);
+  });
+
   it("locks pan at the overview zoom and allows it after zooming in", () => {
     expect(canPan(1, 1)).toBe(false);
     expect(canPan(1.02, 1)).toBe(false);
@@ -110,6 +134,19 @@ describe("camera controls", () => {
     const visRight = cameraWorldView(right.x, right.y, zoom, viewW, viewH);
     expect(visRight.right).toBeCloseTo(2100);
     expect(visRight.bottom).toBeCloseTo(1050);
+  });
+
+  it("lets a zoomed pan bring the board bottom up to the dock", () => {
+    const bounds = { minX: 0, minY: 0, maxX: 2000, maxY: 1000 };
+    const insets = { left: 0, right: 0, top: 0, bottom: 128 };
+    const viewW = 800;
+    const viewH = 500;
+    const zoom = 2;
+    const south = clampScroll(9999, 9999, zoom, viewW, viewH, bounds, insets);
+    const view = cameraWorldView(south.x, south.y, zoom, viewW, viewH);
+    expect(view.bottom - insets.bottom / zoom).toBeCloseTo(bounds.maxY);
+    expect(view.bottom).toBeGreaterThan(bounds.maxY);
+    expect(view.top).toBeGreaterThan(bounds.minY);
   });
 
   it("does not let a zoom-below-1 camera slide off the left of the board", () => {

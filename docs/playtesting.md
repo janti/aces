@@ -19,8 +19,8 @@ DEBUG (optional, not the player UI): tap **DEBUG** or open `http://localhost:517
 
 - Choose **1v1** or **2v2**, and an opponent **1 Easy** through **5 Ace**. The **1v1 / 2v2** button opens that picker again. Difficulty is remembered for RESTART.
 - C1 starts selected. In 2v2, tap a Camel on the map to inspect it. Labels are C1/C2 and A1/A2.
-- Gold ring = selected. Green ring = that Camel already has an order. The HUD roster lists each Camel's maneuver.
-- Pick a maneuver (relative flight path), never a destination hex. After C1 is ordered, C2 is selected next. Tap a Camel to change its order before EXECUTE.
+- Gold ring = selected. Green ring plus **✓** and a small maneuver icon = that Camel already has an order. The HUD roster lists each Camel's maneuver.
+- Tap a Camel, then tap a maneuver **around the aircraft** (not a destination hex). After C1 is ordered, C2 is selected next. Tap a Camel to change its order before EXECUTE. At FIT, a heading-relative swipe can preview left/right/straight as an optional shortcut. The bottom strip shows status and EXECUTE.
 - EXECUTE is enabled only when every surviving Camel has an order. Player and AI orders then resolve on the same timeline.
 - Tracers, shot quality, HIT / MISS, and component labels play after each step. A wreck stops flying.
 - Victory: every enemy destroyed or off the map. Defeat: every Camel destroyed or off the map. One remaining Camel can still win.
@@ -46,8 +46,11 @@ Work through these on desktop mouse and on a landscape phone.
 - [ ] Destroyed aircraft stop moving and firing.
 - [ ] Opponent maneuvers look legal; Easy feels simpler than Ace; two enemies pile onto a lone Camel.
 - [ ] Victory, defeat, and RESTART work. Changing 1v1 / 2v2 opens the picker without accidentally ordering Straight.
-- [ ] Phone landscape: board, HUD, maneuver bar, and EXECUTE are usable without hover, right-click, or a keyboard.
-- [ ] DEBUG overlay can show seed, hexes, IDs, paths, arcs, and AI scores.
+- [ ] Phone landscape: board, HUD, contextual maneuver menu, and EXECUTE are usable without hover, right-click, or a keyboard.
+- [ ] DEBUG overlay can show seed, presentation seed, hexes, IDs, paths, front, terrain, particles, arcs, and AI scores.
+- [ ] Camel and Albatros read as different aircraft; wrecks fall back to vector silhouettes.
+- [ ] Low altitude draws larger than high altitude (ALT 0 biggest, ALT 4 smallest). `?altDemo=1` shows all five levels.
+- [ ] After the first tap / EXECUTE, a vintage machine-gun sample and a quiet engine loop play (synthesized fallback if the browser blocks audio).
 
 ## Questions
 

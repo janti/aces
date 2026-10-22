@@ -4,11 +4,11 @@
  */
 export const PRESENTATION = {
   altitudeScale: {
-    0: 0.5,
-    1: 0.72,
+    0: 1.25,
+    1: 1.12,
     2: 1,
-    3: 1.28,
-    4: 1.62,
+    3: 0.9,
+    4: 0.82,
   },
   shadow: {
     offsetMin: 4,
@@ -38,6 +38,7 @@ export const PRESENTATION = {
     climbDurationScale: 1.08,
     pathPreviewFade: 110,
     executeSettle: 80,
+    executeTransitionDuration: 160,
     turnTransitionDuration: 90,
   },
   bank: {
@@ -49,7 +50,7 @@ export const PRESENTATION = {
     fireBurstDuration: 220,
     tracerDuration: 260,
     hitFeedbackDuration: 280,
-    destroyedAnimationDuration: 520,
+    destroyedAnimationDuration: 680,
     muzzleRadius: 10,
     tracerCount: 4,
     calloutDuration: 520,
@@ -69,13 +70,36 @@ export const PRESENTATION = {
     combatEmphasis: 0.04,
     reducedFollow: 0,
   },
+  maneuverUi: {
+    buttonSize: 48,
+    ringGap: 10,
+  },
+  audio: {
+    gunVolume: 0.11,
+    gunBurstCount: 5,
+    gunBurstGap: 0.016,
+    gunSampleVolume: 0.42,
+    gunSampleDurationMs: 420,
+    engineVolume: 0.012,
+    engineSampleVolume: 0.055,
+    variation: 0.08,
+  },
+  terrain: {
+    fieldPatches: 16,
+    forestPatches: 10,
+    craterClusters: 9,
+    trenchWander: 18,
+    nmlFeather: 52,
+    nmlOvershoot: 96,
+    wireOpacity: 0.38,
+  },
   reducedMotion: false,
 } as const;
 
 export type PresentationTuning = typeof PRESENTATION;
 
 export const COLORS = {
-  background: 0x5c614c,
+  background: 0x6a734c,
   haze: 0xc4c0a8,
   hexStroke: 0x2c3324,
   hexStrokeDebug: 0xe8e0d0,

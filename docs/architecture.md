@@ -16,9 +16,9 @@ packages/shared          Shared constants
 
 `game-core` owns `resolveTurn` and starting placement (`spawnForces` / `SPAWN_TUNING`). Phaser may only play back returned `BattleEvent`s and then display the resulting `BattleState`. It must not decide where aircraft end up. `game-data` supplies type capabilities by `typeId`. Enemy orders live in `game-ai` (`chooseEnemyOrders`): a seeded legal-maneuver heuristic with five difficulty levels. It is not machine learning or minimax.
 
-Presentation layouts live in `apps/web` (`phone-landscape`, `tablet`, `desktop`). Camera pan/zoom, terrain paint, aircraft sprites, shadows, particles, audio, and the DEBUG overlay are presentation-only; they must not move into `game-core`. Visual RNG (`createVisualRng`) is separate from gameplay `createRng`. Open DEBUG or `?debug=1` for seed, IDs, axial hexes, paths, arcs, execution step, altitude visual scale, and AI scores. `?aiDebug=1` still turns on AI scores. `?altDemo=1` / `?combatDemo=1` are presentation test layouts.
+Presentation layouts live in `apps/web` (`phone-landscape`, `tablet`, `desktop`). Camera pan/zoom, terrain paint, aircraft sprites, shadows, particles, audio, and the DEBUG overlay are presentation-only; they must not move into `game-core`. Visual RNG (`createVisualRng` / `presentationSeed`) is separate from gameplay `createRng`. Open DEBUG or `?debug=1` for seed, presentation seed, IDs, axial hexes, front paths, terrain regions, particle counts, paths, arcs, execution step, altitude visual scale, and AI scores. `?aiDebug=1` still turns on AI scores. `?altDemo=1` / `?combatDemo=1` are presentation test layouts.
 
-See `docs/visual-direction.md` for Milestone 1.5 altitude cues, combat effects, and presentation tuning.
+See `docs/visual-direction.md` for Milestone 1.5 altitude cues, combat effects, and presentation tuning. External and original assets are listed in `docs/assets-and-licenses.md`.
 
 ## Hex convention
 

@@ -4,11 +4,11 @@ Presentation-only pass over the existing tactical prototype. Game rules stay in 
 
 ## Battlefield
 
-The 28×16 hex board is painted as a muted Western Front map: fields, dirt roads that stay on one side of the front, forest clumps, villages, two brown trench belts from the left edge to the right edge, and two hexes of cratered no-man's-land between them. Half-hexes fill the rim so the map silhouette is a rectangle. Hex outlines stay faint in normal play and strengthen in DEBUG. Terrain is generated from `BattleState.seed` with a **visual RNG** (`createVisualRng`) so the map does not reshuffle mid-match. Forests, roads, villages, and the front have no gameplay effect.
+The 28×16 hex board is painted as a muted Western Front map. Countryside continues beyond the hex rim so FIT letterboxing is still terrain, not empty backdrop. Low-alpha tiled grass/dirt sit under the hexes; mud and a tinted 1917 Loos–Hulluch aerial **tile along the front** as a bombardment wash. The wash is strongest in no-man's-land and fades **irregularly behind both trench belts**—shells do not stop at the fire trench. Fields, forests, and roads are irregular patches that cross hexes. Two winding brown trench polylines (with communication scars) run left-to-right; clustered craters and barbed-wire hints sit between the belts and a short way to the rear. Rear countryside is healthier; villages nearer the front look ruined. Half-hexes fill the rim so the map silhouette is a rectangle. Hex outlines stay faint in normal play and strengthen in DEBUG. Terrain is generated from `BattleState.seed` with a **visual RNG** (`createVisualRng`) so the map does not reshuffle mid-match. Forests, roads, villages, wire, and the front have no gameplay effect.
 
 ## Aircraft
 
-Camel and Albatros are original top-down drawings in `aircraft-art.ts`: fuselage, upper/lower wings, tailplane, rudder, and national markings on the wings (British roundel vs German Balkenkreuz). They are oversized vs the ground for readability. Heading is the sprite rotation. Selection is a non-rotating ring. Ordered Camels use a quieter green ring.
+Camel and Albatros use cropped Wikimedia 3-view plan drawings as 256px top-down sprites (`camel-top.png`, `albatros-top.png`), looked up by `typeId` in `aircraft-visual-registry.ts`. Wrecks and unknown types fall back to original vector art in `aircraft-art.ts`. Sprites are oversized vs the ground for readability. Heading is the sprite rotation (nose on +X in the texture). Selection is a non-rotating ring. Ordered Camels use a quieter green ring plus a map-level **✓**.
 
 ## Altitude
 
@@ -16,39 +16,34 @@ Altitude remains discrete 0–4 in game-core. Presentation stacks several cues:
 
 | Cue | Where |
 | --- | --- |
-| Sprite scale | ALT 0=0.50 … ALT 4=1.62 (`PRESENTATION.altitudeScale`), then `aircraftBaseScale`. Higher is closer to the viewer, so it draws larger. |
+| Sprite scale | ALT 0=1.25, 1=1.12, 2=1.00, 3=0.90, 4=0.82 (`PRESENTATION.altitudeScale`), then `aircraftBaseScale`. Higher altitude draws **smaller** (farther from the ground plane). |
 | Ground shadow | farther / softer / less opaque at height |
-| Smooth scale tween | climb grows, dive shrinks during EXECUTE |
+| Smooth scale tween | climb shrinks, dive grows during EXECUTE |
 | Relative labels | `↑ +1` / `SAME` / `↓ -1` on nearby aircraft when one is selected |
 | Exact `ALT n` | selected aircraft panel |
 | Ghost scale | maneuver preview uses the **final** altitude scale |
 
 Touch hit radius is a **screen-space** minimum (44px), so high-altitude aircraft stay tappable.
 
-## Maneuver preview
+## Maneuver selection
 
-Planning shows a thin flight path, step ticks, and a ghost silhouette at the destination heading and altitude. HUD copy:
-
-```
-CLIMB
-ALT 2 → 3
-ENERGY 2 → 1
-HDG N → N
-```
-
-No hover. Touch selects maneuvers.
+Tap a Camel. A **contextual radial menu** appears around it (icons + compact labels). Left/right/straight/climb/dive are spatially placed. The cluster stays around the selected aircraft as the map pans and zooms: ring distance tracks the sprite size so buttons stay just outside the plane. Disabled options stay visible with a short reason (`LOW ENERGY`, `ALTITUDE LIMIT`, `CONTROLS DAMAGED`, …). Choosing a maneuver plans the order and shows a flight path with direction arrows, intermediate heading ticks, ghost, altitude, and energy. Ordered Camels get a map-level **✓** plus the maneuver icon. Callsigns (`C1`, `A1`) sit at the top-left of the aircraft sprite and stay screen-upright. At FIT, an optional heading-relative swipe (left/right/forward) can preview a turn or straight; the radial menu stays the primary control. The bottom dock is status + **EXECUTE**, not a maneuver toolbar. Phone landscape keeps the same radial menu with a compact dock.
 
 ## Combat effects
 
-`FireEvent` plays a muzzle flash and a short tracer burst toward the target at that event. Shot quality is a small callout (SNAPSHOT / GOOD SHOT / EXCELLENT). Misses overshoot. Hits flash the target sprite and spark; component hits add ENGINE HIT / WING DAMAGED / CONTROLS DAMAGED / PILOT HIT; destruction says CRITICAL then a short spiral/fade. A modest smoke trail follows behind a damaged aircraft and thickens as total component damage rises. Visual jitter uses `createVisualRng`, never `createRng` from game-core.
+`FireEvent` plays a muzzle flash and a short tracer burst toward the target at that event. Shot quality is a small callout (SNAPSHOT / GOOD SHOT / EXCELLENT). Misses overshoot. Hits flash the target sprite, spark, and shed a little fabric debris (more on wing hits). Component hits add ENGINE HIT / WING DAMAGED / CONTROLS DAMAGED / PILOT HIT. Destruction says CRITICAL, then a short spiral/fall/fade with a restrained flame. Persistent smoke is **engine-driven** (none / light / continuous / heavy); wrecks keep a modest trail. Visual jitter uses `createVisualRng`, never `createRng` from game-core.
+
+## Execute
+
+Menus hide immediately. Planned paths linger briefly, the planning dock dims, then paths fade and aircraft move together.
 
 ## Camera
 
-Planning keeps a locked overview that shows the **whole** board (contain). Zoom stays on the map/view center instead of jumping. The map cannot be dragged over empty background; when zoomed in, pan stops at the hex rim. Execution may ease slightly toward moving aircraft unless the player has panned/zoomed. `prefers-reduced-motion` (and `PRESENTATION.reducedMotion`) disables follow, banking, and extra tween exaggeration.
+Planning keeps a locked overview that shows the **whole** board (contain). The Phaser camera is full-canvas; FIT look-at keeps hexes above the planning dock while countryside fills the strip under it. Zoom stays on the map/view center instead of jumping. The map cannot be dragged over empty background; when zoomed in, pan stops at the hex rim in the usable view above the dock, so the south edge can be brought out from under the status strip. Execution may ease slightly toward moving aircraft unless the player has panned/zoomed. `prefers-reduced-motion` (and `PRESENTATION.reducedMotion`) disables follow, banking, and extra tween exaggeration.
 
 ## UI
 
-Paper-map / briefing palette: earth HUD, brass EXECUTE, Georgia type. Energy uses pips (`●●○`). Phase chip: PLANNING / READY / EXECUTING / FINISHED. Phone landscape hides secondary copy and keeps the maneuver bar + EXECUTE. Desktop and tablet keep the map full-bleed to the UI: a collapsible **MENU** / **HIDE** card sits top-right (zoom and RESTART / 1v1 / DEBUG), and a collapsible briefing card sits top-left (**INFO** / **HIDE**). FIT shows every hex.
+Paper-map / briefing palette: earth HUD, brass EXECUTE, Georgia type. Energy uses pips (`●●○`). Phase chip: PLANNING / READY / EXECUTING / FINISHED. Phone landscape hides secondary copy and keeps a compact status dock + EXECUTE. Desktop and tablet keep the map full-bleed to the UI: a collapsible **MENU** / **HIDE** card sits top-right (zoom and RESTART / 1v1 / DEBUG), and a collapsible briefing card sits top-left (**INFO** / **HIDE**). FIT shows every hex.
 
 ## Configuration
 
@@ -56,4 +51,4 @@ All presentation numbers live in `apps/web/src/presentation-tuning.ts`.
 
 ## Debug
 
-DEBUG / `?debug=1` still shows hexes, IDs, heading, ALT, visual SCALE, energy, paths, arcs, step, seed, AI. `?altDemo=1` and `?combatDemo=1` (also buttons in the debug panel) open presentation-only layouts. They do not change combat probabilities.
+DEBUG / `?debug=1` still shows hexes, IDs, heading, ALT, visual SCALE, energy, paths, arcs, step, seed, AI. Extra flags: presentation seed, front paths, terrain regions, particle counts. `?altDemo=1` and `?combatDemo=1` (also buttons in the debug panel) open presentation-only layouts. They do not change combat probabilities.

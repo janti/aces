@@ -30,6 +30,16 @@ describe("parseDebugQuery", () => {
     });
   });
 
+  it("turns on presentation debug flags", () => {
+    expect(parseDebugQuery("?debug=visual,front,terrain,particles")).toEqual({
+      overlay: true,
+      visual: true,
+      front: true,
+      terrain: true,
+      particles: true,
+    });
+  });
+
   it("keeps ?aiDebug=1 working", () => {
     expect(parseDebugQuery("?aiDebug=1")).toEqual({
       overlay: true,

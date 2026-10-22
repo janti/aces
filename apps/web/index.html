@@ -22,6 +22,9 @@
         <div id="aircraft-stats"></div>
         <div id="maneuver-preview"></div>
         <div id="firing-readout"></div>
+        <div id="asset-credits">
+          Aircraft: NiD.29 (CC BY-SA 4.0) · Serge Desmet (CC BY-SA 3.0). See docs/assets-and-licenses.md.
+        </div>
       </div>
     </div>
     <div id="chrome">
@@ -90,9 +93,13 @@
       </div>
     </div>
     <div id="planning-dock">
-      <div id="maneuver-bar" hidden></div>
+      <div id="dock-status">
+        <div id="dock-primary">Tap a Camel</div>
+        <div id="dock-order">Pick a maneuver on the map</div>
+      </div>
       <button id="execute-btn" type="button" disabled>EXECUTE</button>
     </div>
+    <div id="maneuver-selector" hidden></div>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

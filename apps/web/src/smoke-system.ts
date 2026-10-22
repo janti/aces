@@ -15,20 +15,19 @@ interface Puff {
   aircraftId: string;
 }
 
-/** 0 = none, 1–3 = thin to modest trail. Capped so wrecks do not become a chimney. */
+/** 0 = none, 1–3 = thin to modest trail. Engine damage is the persistent source. */
 export function smokeSeverity(damage: DamageState | undefined, wrecked: boolean): number {
   if (wrecked) {
     return 3;
   }
-  const total =
-    (damage?.engine ?? 0) + (damage?.wings ?? 0) + (damage?.controls ?? 0) + (damage?.pilot ?? 0);
-  if (total <= 0) {
+  const engine = damage?.engine ?? 0;
+  if (engine <= 0) {
     return 0;
   }
-  if (total === 1) {
+  if (engine === 1) {
     return 1;
   }
-  if (total <= 3) {
+  if (engine === 2) {
     return 2;
   }
   return 3;
@@ -81,6 +80,10 @@ export class SmokeSystem {
     for (let i = 0; i < count; i += 1) {
       this.addPuff(view, id, Math.max(1, severity), 8 + i * 5);
     }
+  }
+
+  public puffCount(): number {
+    return this.puffs.length;
   }
 
   public clear(): void {

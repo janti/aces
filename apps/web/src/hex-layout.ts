@@ -72,6 +72,18 @@ export function boardPixelBounds(hexes: readonly Hex[], size: number): PixelBoun
   return { minX, minY, maxX, maxY };
 }
 
+/** Extra countryside around the playable hexes so FIT letterboxing is still map, not empty backdrop. */
+export function visualTerrainBounds(playable: PixelBounds): PixelBounds {
+  const width = playable.maxX - playable.minX;
+  const height = playable.maxY - playable.minY;
+  return {
+    minX: playable.minX - width,
+    maxX: playable.maxX + width,
+    minY: playable.minY - height,
+    maxY: playable.maxY + height,
+  };
+}
+
 /** Off-board neighbors of the playable hexes, used to paint half-hexes on the rim. */
 export function fringeHexes(board: readonly Hex[], columns: number, rows: number): Hex[] {
   const onBoard = new Set(board.map((h) => `${String(h.q)}:${String(h.r)}`));

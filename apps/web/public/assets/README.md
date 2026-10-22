@@ -1,14 +1,16 @@
 # Presentation assets
 
-Replaceable source art for Milestone 1.5 lives here. Runtime does not write into this tree.
+Runtime files for Milestone 1.5. Vite serves this folder as `/assets/…`. Do not put raw downloads, HTML, or uncropped sources here.
 
 ```
 apps/web/public/assets/
-  aircraft/      Sopwith Camel and Albatros D.V top-down art
-  battlefield/   terrain tiles / map textures
-  effects/       tracers, smoke, muzzle, debris
-  ui/            HUD ornaments
-  audio/         engine, gun, impact, UI
+  aircraft/      camel-top.png, albatros-top.png
+  battlefield/   grass.jpg, dirt.jpg, mud.jpg, nml-reference.jpg
+  audio/         gun-vintage.mp3, engine-loop.mp3
+  effects/       unused in M1.5 (procedural VFX)
+  ui/            unused in M1.5 (HTML/CSS HUD)
+  weapons/       unused
+  engines/       unused
 ```
 
-Current Milestone 1.5 draws aircraft, terrain, and effects procedurally in `apps/web/src` and synthesizes audio when the browser allows it. Drop final files into the folders above and wire them through the presentation layer only. Do not put asset paths or sprite handles into `game-core`.
+Originals used for cropping live in `apps/web/asset-sources/`. License records: `docs/assets-and-licenses.md`. Wire files through the presentation layer only — never into `game-core`.

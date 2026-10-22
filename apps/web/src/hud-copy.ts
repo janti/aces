@@ -36,9 +36,29 @@ export function renderManeuverPreviewCopy(
   return [
     maneuver.name.toUpperCase(),
     formatAltitudeChange(aircraft.altitude, result.final.altitude),
-    `ENERGY ${String(aircraft.energy)} → ${String(result.final.energy)}`,
+    `ENERGY ${formatEnergyPips(aircraft.energy, ENERGY_MAX)} → ${formatEnergyPips(result.final.energy, ENERGY_MAX)}`,
     `HDG ${HEADING_LABELS[aircraft.heading]} → ${HEADING_LABELS[result.final.heading]}`,
   ].join("\n");
+}
+
+export function renderDockPrimary(aircraft: AircraftState, callsign: string, typeName: string): string {
+  return [
+    callsign,
+    typeName,
+    formatAltitudeExact(aircraft.altitude),
+    `ENERGY ${formatEnergyPips(aircraft.energy, ENERGY_MAX)}`,
+    `AMMO ${String(aircraft.ammo)}`,
+  ].join("  ·  ");
+}
+
+export function renderDockOrder(previewName: string | undefined, blockedHint: string | undefined): string {
+  if (blockedHint !== undefined && previewName === undefined) {
+    return blockedHint;
+  }
+  if (previewName === undefined) {
+    return "Pick a maneuver on the map";
+  }
+  return `Order: ${previewName}`;
 }
 
 export function renderFiringCopy(shots: readonly FiringOpportunity[], names: ReadonlyMap<string, string>): string {

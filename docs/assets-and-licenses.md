@@ -1,0 +1,62 @@
+# Assets and licenses
+
+Milestone 1.5 presentation mixes verified reusable third-party files with original procedural/vector work. Licenses were checked at the original host pages, not via search-result thumbnails. Runtime files live under `apps/web/public/assets/`. Unmodified originals used for cropping live under `apps/web/asset-sources/` (not shipped by Vite). Regenerating processed files: `python scripts/process-m15-assets.py`.
+
+Preferred licenses: public domain / CC0 / CC BY. Cropped Camel and Albatros sprites are **CC BY-SA** because the source 3-views are ShareAlike. Those two PNGs must stay under a ShareAlike-compatible license. The rest of the game is original code and is not relicensed by those sprites.
+
+No commercial-game, film, or YouTube rips. No Google Images. No watermarked scans. Presentation randomness (`createVisualRng`, local audio salt) never consumes game-core combat RNG.
+
+## Aircraft
+
+| Name | Category | Source | Author | License | URL | Runtime file | Modifications | Attribution |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Sopwith F.1 Camel 3-view | aircraft | Wikimedia Commons | NiD.29 | CC BY-SA 4.0 | https://commons.wikimedia.org/wiki/File:Sopwith_F.1_Camel_drawing.jpg | `apps/web/public/assets/aircraft/camel-top.png` | Composited the plan-view wings with the fuselage/tail strip (the side view overlaps that panel), white cutout, rotated so the nose is +X, fitted to 256×256 RGBA PNG | NiD.29, Wikimedia Commons, CC BY-SA 4.0 (adapted) |
+| Albatros D.V 3-view | aircraft | Wikimedia Commons | Serge Desmet (User:Sletch) | CC BY-SA 3.0 | https://commons.wikimedia.org/wiki/File:Albatros_D.V_3_vues.jpg | `apps/web/public/assets/aircraft/albatros-top.png` | Composited the plan-view, then mirrored the intact starboard half across the fuselage (the sheet’s 3/4-view covers the port wing and tail), gray cutout, rotated so the nose is +X, fitted to 256×256 RGBA PNG | Serge Desmet, Wikimedia Commons, CC BY-SA 3.0 (adapted) |
+| Albatros D.V drawing (archive only) | aircraft source | Wikimedia Commons | German Government | Public domain | https://commons.wikimedia.org/wiki/File:Albatros_D.V_dwg.jpg | — (kept in `asset-sources/aircraft/`, not used at runtime) | None | Public domain |
+| Vector Camel / Albatros / generic | aircraft fallback | `apps/web/src/aircraft-art.ts` | Project original | Original (this repo) | — | — | Layered Phaser Graphics (fuselage, wings, tail, roundel / Balkenkreuz). Used for wrecks, unknown `typeId`s, and when a texture fails to load | Original |
+
+Texture keys are looked up from `aircraft-visual-registry.ts` by `typeId`. Combat never branches on art ids.
+
+In-game credit (INFO card, desktop/tablet): “Aircraft: NiD.29 (CC BY-SA 4.0) · Serge Desmet (CC BY-SA 3.0).”
+
+## Battlefield
+
+| Name | Category | Source | Author | License | URL | Runtime file | Modifications | Attribution |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Grass tile | battlefield | OpenGameArt “4 hand-painted ground textures” (`grass.png`) | Drummyfish | CC0 | https://opengameart.org/content/4-hand-painted-ground-textures | `apps/web/public/assets/battlefield/grass.jpg` | Fitted to 512², desaturated, contrast/brightness down, slight blur, JPEG | CC0 (credit optional: Drummyfish) |
+| Dirt tile | battlefield | OpenGameArt “4 hand-painted ground textures” (`dirt.png`) | Drummyfish | CC0 | https://opengameart.org/content/4-hand-painted-ground-textures | `apps/web/public/assets/battlefield/dirt.jpg` | Same processing as grass | CC0 (credit optional: Drummyfish) |
+| Mud tile | battlefield | OpenGameArt “Dirt Ground Seamless Free” (`muddy_ground.jpg`) | ForKotLow | CC0 | https://opengameart.org/content/dirt-ground-seamless-free | `apps/web/public/assets/battlefield/mud.jpg` | Fitted to 512², muted, JPEG | CC0 (credit optional: ForKotLow) |
+| Loos–Hulluch aerial, 22 July 1917 | battlefield | Wikimedia Commons / Imperial War Museums Q 45786 | Unknown photographer, UK Government | Crown copyright expired (PD-BritishGov) | https://commons.wikimedia.org/wiki/File:Aerial_view_Loos-Hulluch_trench_system_July_1917.jpg | `apps/web/public/assets/battlefield/nml-reference.jpg` | Cropped the trench belt, grayscale + brown tint, blur, JPEG wash at low alpha over no-man's-land | Public domain |
+| Trenches, craters, forests, roads, villages, wire | battlefield | `apps/web/src/battlefield.ts` | Project original | Original (this repo) | — | — | Deterministic vector paint from `presentationSeed` | Original |
+
+The aerial photograph is a **tiled tint wash** with soft trench-following edges, not a rectangular underlay. Hexes, trenches, and craters stay readable.
+
+## Audio
+
+Runtime files are Freesound **HQ MP3 previews**. Original WAVs require a Freesound login; the preview files are the same recordings the license covers. If a sample is missing or blocked, `audio.ts` falls back to synthesized cues.
+
+| Name | Category | Source | Author | License | URL | Runtime file | Modifications | Attribution |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Vintage machine-gun bursts | audio | Freesound 486049, “R12-18-Machine Gun Bursts.wav” | craigsmith (USC Cinema transfer of 1930s–60s Hollywood optical/mag effects) | CC0 | https://freesound.org/people/craigsmith/sounds/486049/ | `apps/web/public/assets/audio/gun-vintage.mp3` | HQ preview copy; playback starts at one of several offsets and stops after 420 ms | CC0 (credit optional: craigsmith / Freesound) |
+| Airplane engine steady | audio | Freesound 479512, “R03-04-Airplane Engine Steady.wav” | craigsmith | CC0 | https://freesound.org/people/craigsmith/sounds/479512/ | `apps/web/public/assets/audio/engine-loop.mp3` | HQ preview copy, looped at low volume | CC0 (credit optional: craigsmith / Freesound) |
+| Hit / damage / destroy / UI | audio | `apps/web/src/audio.ts` | Project original | Original (this repo) | — | — | Short synthesized tones | Original |
+| Synthesized MG / engine fallback | audio | `apps/web/src/audio.ts` | Project original | Original (this repo) | — | — | Band-pass noise clicks and a quiet triangle oscillator when samples are not ready | Original |
+
+## Researched but not used at runtime
+
+| Candidate | Why not used |
+| --- | --- |
+| Freesound 482122 “Clean Machine Gun Burst” (US government extract, CC0) | Cleaner but modern-sounding; vintage Hollywood bursts fit WW1 presentation better |
+| Freesound 437753 “G03-05-Light Plane Steady” (CC0) | Over two minutes; 479512 is a tighter loop |
+| OpenGameArt cartoon `grass.png` (~3 MB) and a 256×128 `dirt.png` | Wrong scale / too heavy for a muted map wash |
+| Wikimedia `Albatros_D.V_dwg.jpg` (PD) | High-quality B&W drawing, weaker in-game silhouette than the colored Desmet 3-view |
+| Generic OpenGameArt pixel planes | Less readable than the Commons 3-views |
+
+## Effects / UI
+
+| Asset | Source | Author | License |
+| --- | --- | --- | --- |
+| Tracers, muzzle, smoke, debris | `apps/web/src/combat-effects.ts`, `apps/web/src/smoke-system.ts` | Project original | Original (this repo) |
+| HUD / maneuver icons | HTML/CSS + Unicode symbols | Project original | Original (this repo) |
+
+Do not put asset paths or Phaser texture handles into `game-core`.

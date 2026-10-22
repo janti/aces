@@ -101,6 +101,7 @@ export class CombatEffects {
     this.layer.fillCircle(x + 7, y - 5, 2.2);
     this.layer.fillCircle(x - 6, y + 4, 1.7);
     this.layer.fillCircle(x + 3, y + 7, 1.4);
+    this.playDebris(target, 3);
   }
 
   public playDamage(target: AircraftView, component: string): void {
@@ -110,12 +111,36 @@ export class CombatEffects {
       COMPONENT_LABEL[component] ?? component.toUpperCase(),
       "#e8a060",
     );
+    if (component === "wings") {
+      this.playDebris(target, 6);
+    }
   }
 
   public playDestroyed(target: AircraftView): void {
     this.layer.fillStyle(0xe8a060, 0.55);
     this.layer.fillCircle(target.container.x, target.container.y, 14);
+    this.layer.fillStyle(0xe07030, 0.7);
+    this.layer.fillTriangle(
+      target.container.x,
+      target.container.y - 10,
+      target.container.x - 5,
+      target.container.y + 6,
+      target.container.x + 5,
+      target.container.y + 6,
+    );
     this.callout(target.container.x, target.container.y - 26, "CRITICAL", "#ffd7a0");
+  }
+
+  private playDebris(target: AircraftView, count: number): void {
+    const rng = createVisualRng(this.visualSeed + Math.round(target.container.x * 3 + target.container.y));
+    for (let i = 0; i < count; i += 1) {
+      const angle = rng.next() * Math.PI * 2;
+      const dist = 8 + rng.next() * 14;
+      const x = target.container.x + Math.cos(angle) * dist;
+      const y = target.container.y + Math.sin(angle) * dist;
+      this.layer.fillStyle(i % 2 === 0 ? 0xc4b48a : 0x8a7860, 0.75);
+      this.layer.fillRect(x, y, 2 + rng.next() * 3, 1.4 + rng.next() * 2);
+    }
   }
 
   private callout(x: number, y: number, text: string, color: string): void {

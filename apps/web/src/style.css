@@ -3,7 +3,7 @@ body {
   margin: 0;
   height: 100%;
   overflow: hidden;
-  background: #4d5344;
+  background: #6a734c;
   touch-action: none;
   user-select: none;
   -webkit-user-select: none;
@@ -129,6 +129,13 @@ button {
   color: #e8a090;
 }
 
+#asset-credits {
+  margin-top: 10px;
+  font-size: 11px;
+  line-height: 1.35;
+  color: #c4bda8;
+}
+
 #chrome {
   position: absolute;
   right: max(10px, env(safe-area-inset-right));
@@ -220,39 +227,84 @@ button {
   pointer-events: none;
 }
 
-#maneuver-bar {
+#dock-status {
   flex: 1;
   min-width: 0;
-  display: grid;
-  grid-template-columns: repeat(7, minmax(0, 1fr));
-  gap: 6px;
-  padding: 0;
   pointer-events: auto;
+  padding: 8px 12px;
+  background: rgb(46 42 32 / 88%);
+  border: 1px solid #c4a35a;
+  border-radius: 8px;
+  color: #efe6d2;
+  font-family: Georgia, "Times New Roman", serif;
 }
 
-#maneuver-bar[hidden] {
+#dock-primary {
+  font-size: 15px;
+  letter-spacing: 0.03em;
+}
+
+#dock-order {
+  margin-top: 2px;
+  font-size: 13px;
+  font-family: ui-monospace, Consolas, monospace;
+  color: #f3e6c4;
+}
+
+#maneuver-selector {
+  position: fixed;
+  inset: 0;
+  z-index: 4;
+  pointer-events: none;
+}
+
+#maneuver-selector[hidden] {
   display: none;
 }
 
-.maneuver-btn {
-  width: 100%;
-  min-width: 0;
-  min-height: 44px;
-  padding: 6px 7px;
-  font-size: 13px;
-  line-height: 1.15;
+.maneuver-radial-btn {
+  position: absolute;
+  pointer-events: auto;
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
+  align-items: center;
   justify-content: center;
-  gap: 1px;
-  overflow-wrap: anywhere;
+  gap: 0;
+  padding: 2px 1px;
+  min-height: 44px;
+  border: 1px solid #c4a35a;
+  border-radius: 8px;
+  background: rgb(46 42 32 / 92%);
+  color: #efe6d2;
+  font-family: Georgia, "Times New Roman", serif;
+  line-height: 1.05;
 }
 
-.maneuver-detail {
-  font-family: ui-monospace, Consolas, monospace;
-  font-size: 11px;
-  opacity: 0.85;
+.maneuver-radial-btn.selected {
+  background: #c4a35a;
+  color: #1b2430;
+}
+
+.maneuver-radial-btn.blocked {
+  opacity: 0.55;
+}
+
+.maneuver-icon {
+  font-size: 16px;
+  line-height: 1;
+}
+
+.maneuver-radial-label {
+  font-size: 9px;
+  letter-spacing: 0.04em;
+  text-align: center;
+}
+
+.maneuver-reason {
+  font-size: 8px;
+  letter-spacing: 0.03em;
+  text-align: center;
+  color: #e8a090;
 }
 
 #execute-btn {
@@ -283,6 +335,16 @@ body.phase-executing #battle-status {
   color: #e8a090;
 }
 
+body.phase-executing #hud-body,
+body.phase-executing #dock-status {
+  opacity: 0.42;
+}
+
+body.phase-executing #maneuver-selector {
+  opacity: 0;
+  pointer-events: none;
+}
+
 #scenario-picker {
   display: none;
   position: absolute;
@@ -301,7 +363,8 @@ body.picking-scenario #scenario-picker {
 body.picking-scenario #hud,
 body.picking-scenario #planning-dock,
 body.picking-scenario #chrome,
-body.picking-scenario #debug-panel {
+body.picking-scenario #debug-panel,
+body.picking-scenario #maneuver-selector {
   visibility: hidden;
 }
 
@@ -470,7 +533,8 @@ body.chrome-collapsed #chrome-body {
 body[data-layout="phone-landscape"] #title,
 body[data-layout="phone-landscape"] #selection-readout,
 body[data-layout="phone-landscape"] #maneuver-preview,
-body[data-layout="phone-landscape"] #order-roster {
+body[data-layout="phone-landscape"] #order-roster,
+body[data-layout="phone-landscape"] #asset-credits {
   display: none;
 }
 
@@ -538,9 +602,20 @@ body[data-layout="phone-landscape"] #scenario-difficulty .scenario-detail {
   font-size: 11px;
 }
 
-body[data-layout="phone-landscape"] .maneuver-btn {
-  min-height: 40px;
+body[data-layout="phone-landscape"] #dock-status {
+  padding: 6px 10px;
+}
+
+body[data-layout="phone-landscape"] #dock-primary {
+  font-size: 13px;
+}
+
+body[data-layout="phone-landscape"] #dock-order {
   font-size: 12px;
+}
+
+body[data-layout="phone-landscape"] .maneuver-radial-btn {
+  font-size: 11px;
 }
 
 body[data-layout="tablet"] #hud,

@@ -11,6 +11,7 @@ import {
   isOnRectangularBoard,
   oddQOffsetToAxial,
   pixelToHex,
+  visualTerrainBounds,
 } from "./hex-layout";
 
 const SIZE = 24;
@@ -52,6 +53,16 @@ describe("rectangular odd-q board", () => {
     const bounds = boardPixelBounds(createRectangularBoard(12, 16), SIZE);
     expect(bounds.maxX).toBeGreaterThan(bounds.minX);
     expect(bounds.maxY).toBeGreaterThan(bounds.minY);
+  });
+
+  it("extends visual terrain beyond the playable hexes", () => {
+    const playable = boardPixelBounds(createRectangularBoard(12, 16), SIZE);
+    const visual = visualTerrainBounds(playable);
+    const height = playable.maxY - playable.minY;
+    expect(visual.minY).toBe(playable.minY - height);
+    expect(visual.maxY).toBe(playable.maxY + height);
+    expect(visual.minX).toBeLessThan(playable.minX);
+    expect(visual.maxX).toBeGreaterThan(playable.maxX);
   });
 
   it("lists off-board fringe hexes around a rectangle", () => {

@@ -77,11 +77,21 @@ export function clampScroll(
   viewWidth: number,
   viewHeight: number,
   bounds: PixelBounds,
+  insets: { left: number; right: number; top: number; bottom: number } = {
+    left: 0,
+    right: 0,
+    top: 0,
+    bottom: 0,
+  },
 ): { x: number; y: number } {
   const safeZoom = Math.max(zoom, 0.01);
+  const minX = bounds.minX - insets.left / safeZoom;
+  const maxX = bounds.maxX + insets.right / safeZoom;
+  const minY = bounds.minY - insets.top / safeZoom;
+  const maxY = bounds.maxY + insets.bottom / safeZoom;
   return {
-    x: axisScroll(scrollX, viewWidth, safeZoom, bounds.minX, bounds.maxX - bounds.minX),
-    y: axisScroll(scrollY, viewHeight, safeZoom, bounds.minY, bounds.maxY - bounds.minY),
+    x: axisScroll(scrollX, viewWidth, safeZoom, minX, maxX - minX),
+    y: axisScroll(scrollY, viewHeight, safeZoom, minY, maxY - minY),
   };
 }
 

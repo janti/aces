@@ -8,6 +8,10 @@ export const DEBUG_FLAG_KEYS = [
   "arcs",
   "step",
   "seed",
+  "visual",
+  "front",
+  "terrain",
+  "particles",
   "ai",
 ] as const;
 
@@ -25,6 +29,10 @@ export const DEBUG_FLAG_LABELS: Record<DebugFlagKey, string> = {
   arcs: "All firing arcs",
   step: "Execution step",
   seed: "RNG seed",
+  visual: "Presentation seed",
+  front: "Front paths",
+  terrain: "Terrain regions",
+  particles: "Particle counts",
   ai: "AI scores",
 };
 
@@ -42,6 +50,10 @@ export function emptyDebugFlags(overlay = false): DebugFlags {
     arcs: false,
     step: false,
     seed: false,
+    visual: false,
+    front: false,
+    terrain: false,
+    particles: false,
     ai: false,
   };
 }

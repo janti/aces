@@ -1,6 +1,7 @@
 import type { AircraftState, Direction, Hex, Side } from "@aces/game-core";
 import type { GameObjects, Scene } from "phaser";
 import { artIdForType, headingRotation, paintAircraftArt } from "./aircraft-art";
+import { visualForTypeId } from "./aircraft-visual-registry";
 import {
   formatRelativeAltitude,
   shadowForAltitude,
@@ -15,9 +16,12 @@ export interface AircraftView {
   shadow: GameObjects.Graphics;
   sprite: GameObjects.Container;
   art: GameObjects.Graphics;
+  portrait: GameObjects.Image | undefined;
+  flame: GameObjects.Graphics;
   label: GameObjects.Text;
   relativeLabel: GameObjects.Text;
   selectionRing: GameObjects.Graphics;
+  orderMark: GameObjects.Text;
   visualScale: number;
   bank: number;
   heading: Direction;
@@ -28,9 +32,29 @@ export interface AircraftView {
 export interface AircraftPaintOptions {
   selected?: boolean;
   ordered?: boolean;
+  orderIcon?: string;
   labelText?: string;
   relativeAltitude?: number;
   showRelative?: boolean;
+}
+
+export const AIRCRAFT_PORTRAIT_SIZE = 64;
+/** Pull the callsign toward the sprite corner from the outside. */
+export const CALLSIGN_INSET = 8;
+
+export function aircraftChromeLayout(visualScale: number): {
+  half: number;
+  callsign: { x: number; y: number };
+  relative: { x: number; y: number };
+  orderMark: { x: number; y: number };
+} {
+  const half = (AIRCRAFT_PORTRAIT_SIZE / 2) * visualScale * PRESENTATION.aircraftBaseScale;
+  return {
+    half,
+    callsign: { x: -half + CALLSIGN_INSET, y: -half + CALLSIGN_INSET },
+    relative: { x: 0, y: -half - 2 },
+    orderMark: { x: half - 2, y: -half - 2 },
+  };
 }
 
 export function aircraftCallsign(
@@ -46,20 +70,26 @@ export function createAircraftView(scene: Scene, aircraft: AircraftState): Aircr
   const center = hexToPixel(aircraft.hex, HEX_SIZE);
   const shadow = scene.add.graphics();
   const art = scene.add.graphics();
-  const sprite = scene.add.container(0, 0, [art]);
+  const visual = visualForTypeId(aircraft.typeId);
+  const portrait =
+    visual.textureKey !== undefined && scene.textures.exists(visual.textureKey)
+      ? scene.add.image(0, 0, visual.textureKey).setDisplaySize(64, 64)
+      : undefined;
+  const flame = scene.add.graphics();
+  const sprite = scene.add.container(0, 0, portrait === undefined ? [art, flame] : [art, portrait, flame]);
   const selectionRing = scene.add.graphics();
   const label = scene.add
-    .text(0, 22, "", {
+    .text(0, 0, "", {
       fontFamily: "Georgia, Times New Roman, serif",
       fontSize: "12px",
       color: "#f3e6c4",
       stroke: "#1b1208",
       strokeThickness: 3,
-      align: "center",
+      align: "right",
     })
-    .setOrigin(0.5, 0);
+    .setOrigin(1, 1);
   const relativeLabel = scene.add
-    .text(0, -28, "", {
+    .text(0, 0, "", {
       fontFamily: "ui-monospace, Consolas, monospace",
       fontSize: "11px",
       color: "#fff6d8",
@@ -69,17 +99,31 @@ export function createAircraftView(scene: Scene, aircraft: AircraftState): Aircr
     })
     .setOrigin(0.5, 1)
     .setVisible(false);
+  const orderMark = scene.add
+    .text(0, 0, "", {
+      fontFamily: "Georgia, Times New Roman, serif",
+      fontSize: "13px",
+      color: "#b6e4c8",
+      stroke: "#1b1208",
+      strokeThickness: 3,
+      align: "left",
+    })
+    .setOrigin(0, 1)
+    .setVisible(false);
   const container = scene.add
-    .container(center.x, center.y, [shadow, selectionRing, sprite, label, relativeLabel])
+    .container(center.x, center.y, [shadow, selectionRing, sprite, label, relativeLabel, orderMark])
     .setDepth(3 + aircraft.altitude * 0.2);
   const view: AircraftView = {
     container,
     shadow,
     sprite,
     art,
+    portrait,
+    flame,
     label,
     relativeLabel,
     selectionRing,
+    orderMark,
     visualScale: spriteScaleForAltitude(aircraft.altitude),
     bank: 0,
     heading: aircraft.heading,
@@ -133,9 +177,21 @@ export function paintAircraftView(
     wreck: out,
     wingDamage: aircraft.damage?.wings ?? 0,
   });
+  const usePortrait = view.portrait !== undefined && !out;
+  if (view.portrait !== undefined) {
+    view.portrait.setVisible(usePortrait);
+    if (usePortrait) {
+      view.art.clear();
+      const stain = (aircraft.damage?.wings ?? 0) >= 2 ? 0xc4b49a : 0xffffff;
+      view.portrait.setTint(stain);
+    }
+  }
+  paintEngineFlame(view, aircraft.damage?.engine ?? 0, aircraft.destroyed === true || view.destroying);
   applySpriteTransform(view, aircraft.heading, view.visualScale, view.bank);
+  layoutAircraftChrome(view);
   paintShadow(view, aircraft.altitude, aircraft.side, out);
   paintSelectionRing(view, selected, ordered, out);
+  paintOrderMark(view, ordered, options.orderIcon);
 }
 
 export function applySpriteTransform(
@@ -152,6 +208,7 @@ export function applySpriteTransform(
   view.heading = heading;
   view.sprite.setRotation(headingRotation(heading) + usedBank * 0.15);
   view.sprite.setScale(scale * squash * PRESENTATION.aircraftBaseScale, scale * PRESENTATION.aircraftBaseScale);
+  layoutAircraftChrome(view);
 }
 
 export function flashAircraftHit(scene: Scene, view: AircraftView): void {
@@ -170,6 +227,16 @@ export function flashAircraftHit(scene: Scene, view: AircraftView): void {
 
 export function applyShadowForAltitude(view: AircraftView, altitude: number, hidden = false): void {
   paintShadow(view, altitude, "allied", hidden);
+}
+
+function layoutAircraftChrome(view: AircraftView): void {
+  const chrome = aircraftChromeLayout(view.visualScale);
+  view.label.setRotation(0);
+  view.label.setPosition(chrome.callsign.x, chrome.callsign.y);
+  view.relativeLabel.setRotation(0);
+  view.relativeLabel.setPosition(chrome.relative.x, chrome.relative.y);
+  view.orderMark.setRotation(0);
+  view.orderMark.setPosition(chrome.orderMark.x, chrome.orderMark.y);
 }
 
 function paintShadow(view: AircraftView, altitude: number, _side: Side, hidden: boolean): void {
@@ -202,6 +269,29 @@ function paintSelectionRing(
     view.selectionRing.lineStyle(1, COLORS.selectedFill, 0.5);
     view.selectionRing.strokeCircle(0, 0, radius + 4);
   }
+}
+
+function paintOrderMark(view: AircraftView, ordered: boolean, icon: string | undefined): void {
+  if (!ordered) {
+    view.orderMark.setVisible(false);
+    view.orderMark.setText("");
+    return;
+  }
+  view.orderMark.setVisible(true);
+  view.orderMark.setText(icon === undefined || icon === "" ? "✓" : `✓ ${icon}`);
+}
+
+function paintEngineFlame(view: AircraftView, engine: number, wrecked: boolean): void {
+  view.flame.clear();
+  const intensity = wrecked ? 2 : engine >= 3 ? 2 : engine >= 2 ? 1 : 0;
+  if (intensity <= 0 || prefersReducedMotion()) {
+    return;
+  }
+  const reach = intensity === 2 ? 11 : 7;
+  view.flame.fillStyle(0xe07030, wrecked ? 0.85 : 0.55);
+  view.flame.fillTriangle(10, 0, 10 + reach, -3 - intensity, 10 + reach, 3 + intensity);
+  view.flame.fillStyle(0xffe08a, 0.7);
+  view.flame.fillTriangle(11, 0, 11 + reach * 0.55, -1.5, 11 + reach * 0.55, 1.5);
 }
 
 export function shortestRotation(from: number, to: number): number {
