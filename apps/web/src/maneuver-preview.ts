@@ -6,6 +6,13 @@ import { HEX_SIZE } from "./config";
 import { hexToPixel, type PixelPoint } from "./hex-layout";
 import { COLORS, PRESENTATION } from "./presentation-tuning";
 
+export interface ManeuverPreviewOptions {
+  /** Multiplies path / marker alphas (queue segments fade earlier slots). */
+  opacityScale?: number;
+  /** When false, skip the end silhouette (use for intermediate queue segments). */
+  showAircraftGhost?: boolean;
+}
+
 export function paintManeuverPreview(
   graphics: GameObjects.Graphics,
   aircraft: AircraftState,
@@ -13,9 +20,12 @@ export function paintManeuverPreview(
   selected: boolean,
   fill: number,
   stroke: number,
+  options: ManeuverPreviewOptions = {},
 ): void {
-  const fillAlpha = selected ? 0.1 : 0.05;
-  const lineAlpha = selected ? 0.95 : 0.42;
+  const opacity = options.opacityScale ?? 1;
+  const showGhost = options.showAircraftGhost !== false;
+  const fillAlpha = (selected ? 0.1 : 0.05) * opacity;
+  const lineAlpha = (selected ? 0.95 : 0.42) * opacity;
   const points = previewPathPoints(aircraft.hex, result.steps);
   const start = points[0];
   if (start === undefined) {
@@ -40,7 +50,7 @@ export function paintManeuverPreview(
       continue;
     }
     const chevron = chevronVertices(from, to, selected ? 8 : 6);
-    paintChevron(graphics, chevron, stroke, selected ? 0.95 : 0.5);
+    paintChevron(graphics, chevron, stroke, (selected ? 0.95 : 0.5) * opacity);
   }
 
   for (let i = 0; i < result.steps.length; i += 1) {
@@ -49,7 +59,14 @@ export function paintManeuverPreview(
     if (step === undefined || point === undefined) {
       continue;
     }
-    paintHeadingTick(graphics, point, headingRotation(step.heading), stroke, selected ? 0.9 : 0.4, selected ? 9 : 7);
+    paintHeadingTick(
+      graphics,
+      point,
+      headingRotation(step.heading),
+      stroke,
+      (selected ? 0.9 : 0.4) * opacity,
+      selected ? 9 : 7,
+    );
   }
 
   if (selected) {
@@ -58,11 +75,22 @@ export function paintManeuverPreview(
       const point = hexToPixel(last.hex, HEX_SIZE);
       graphics.fillStyle(fill, fillAlpha);
       graphics.fillCircle(point.x, point.y, HEX_SIZE * 0.42);
-      paintHeadingTick(graphics, point, headingRotation(last.heading), stroke, 1, 14);
+      paintHeadingTick(graphics, point, headingRotation(last.heading), stroke, opacity, 14);
     }
   }
 
-  paintGhostAircraft(graphics, result.final.hex, result.final.heading, result.final.altitude, aircraft.typeId, fill, stroke, selected);
+  if (showGhost) {
+    paintGhostAircraft(
+      graphics,
+      result.final.hex,
+      result.final.heading,
+      result.final.altitude,
+      aircraft.typeId,
+      fill,
+      stroke,
+      selected,
+    );
+  }
 }
 
 export function previewPathPoints(startHex: Hex, steps: readonly { hex: Hex }[]): PixelPoint[] {

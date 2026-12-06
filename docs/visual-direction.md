@@ -27,15 +27,15 @@ Touch hit radius is a **screen-space** minimum (44px), so high-altitude aircraft
 
 ## Maneuver selection
 
-Tap a Camel. A **contextual radial menu** appears around it (icons + compact labels). Left/right/straight/climb/dive are spatially placed. The cluster stays around the selected aircraft as the map pans and zooms: ring distance tracks the sprite size so buttons stay just outside the plane. Disabled options stay visible with a short reason (`LOW ENERGY`, `ALTITUDE LIMIT`, `CONTROLS DAMAGED`, …). Choosing a maneuver plans the order and shows a flight path with direction arrows, intermediate heading ticks, ghost, altitude, and energy. Ordered Camels get a map-level **✓** plus the maneuver icon. Callsigns (`C1`, `A1`) sit at the top-left of the aircraft sprite and stay screen-upright. At FIT, an optional heading-relative swipe (left/right/forward) can preview a turn or straight; the radial menu stays the primary control. The bottom dock is status + **EXECUTE**, not a maneuver toolbar. Phone landscape keeps the same radial menu with a compact dock.
+Tap a Camel. Compact **icon-only** chips appear around it (legal maneuvers only). After each pick the chips **hide** so the map stays clear; tap the same aircraft again to queue the next slot. Chips never linger on an unselected plane. Left/right/straight/climb/dive stay spatially placed; ring distance tracks sprite size. Queue length comes from type data (Camel 3, Albatros / R.E.8 2); later picks are legal from the pose after prior ones. The dock shows `2/3 · Straight → Dive · —` plus **UNDO** and **EXECUTE**. Path preview draws the full queue with fainter early segments. Ready Camels get a map-level **✓** plus the last maneuver icon. Callsigns (`C1`, `A1`) stay screen-upright. At FIT, an optional heading-relative swipe can append a turn or straight. Phone landscape keeps the same compact chips + dock.
 
 ## Combat effects
 
-`FireEvent` plays a muzzle flash and a short tracer burst toward the target at that event. Shot quality is a small callout (SNAPSHOT / GOOD SHOT / EXCELLENT). Misses overshoot. Hits flash the target sprite, spark, and shed a little fabric debris (more on wing hits). Component hits add ENGINE HIT / WING DAMAGED / CONTROLS DAMAGED / PILOT HIT. Destruction says CRITICAL, then a short spiral/fall/fade with a restrained flame. Persistent smoke is **engine-driven** (none / light / continuous / heavy); wrecks keep a modest trail. Visual jitter uses `createVisualRng`, never `createRng` from game-core.
+`FireEvent` plays a muzzle flash and a tracer burst toward the target (heavier for excellent shots), with a vintage MG sample plus a low punch. Shot quality is a readable callout (SNAPSHOT / GOOD SHOT / EXCELLENT). Misses overshoot. Hits flash and punch the target sprite, spray sparks/debris, shake the camera lightly, and play a crack; component hits call out ENGINE HIT / WING DAMAGED / CONTROLS DAMAGED / PILOT HIT with amounts. Destruction says CRITICAL, then a short spiral/fall/fade. Combat playback is staggered (fire → impact → damage) so four aircraft stay readable. Persistent smoke is **engine-driven**; damaged engines also sputter on the audio loop. Visual jitter uses `createVisualRng`, never `createRng` from game-core.
 
 ## Execute
 
-Menus hide immediately. Planned paths linger briefly, the planning dock dims, then paths fade and aircraft move together.
+Menus hide immediately. Planned paths linger briefly, the planning dock dims, then paths fade and aircraft move together. EXECUTE uses longer move/bank tweens, a short motion trail / prop-wash, and a stronger default camera follow (unless the player has panned or zoomed). Portrait sprites use a warm tint and slightly larger base scale so they read against muddy terrain.
 
 ## Camera
 

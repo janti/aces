@@ -31,7 +31,9 @@ export {
 } from "./tuning";
 
 export {
+  ALL_DAMAGE_COMPONENTS,
   BATTLE_PHASES,
+  CREW_DAMAGE_COMPONENTS,
   DAMAGE_COMPONENTS,
   SIDES,
   aircraftAt,
@@ -74,16 +76,21 @@ export {
   TIGHT_RIGHT,
   availableManeuvers,
   calculateManeuverPath,
+  calculateManeuverQueuePath,
   getManeuver,
   isManeuverLegal,
+  maneuverHasTag,
+  maneuversAllHaveTag,
   resolveEnergyDelta,
 } from "./maneuvers";
 
 export type {
   ManeuverDefinition,
+  ManeuverPose,
   ManeuverPrimitive,
   ManeuverResult,
   ManeuverStep,
+  ManeuverTag,
 } from "./maneuvers";
 
 export {
@@ -98,7 +105,12 @@ export type { FrontLineRows } from "./board";
 export { createRng, createSequenceRng } from "./rng";
 export type { SeededRng } from "./rng";
 
-export { orderFor } from "./orders";
+export {
+  isOrderComplete,
+  orderFor,
+  orderManeuverCount,
+  singleManeuverOrder,
+} from "./orders";
 export type { AircraftOrder } from "./orders";
 
 export type {
@@ -145,7 +157,11 @@ export {
   evaluateFiringOpportunity,
   firingArcHexes,
   isInForwardArc,
+  isInRearArc,
+  isInWeaponArc,
   pickBestFiringOpportunity,
+  weaponArcHexes,
+  weaponFacing,
 } from "./firing";
 export type {
   AttackAngle,
@@ -154,3 +170,78 @@ export type {
   ShotQuality,
   TargetAspect,
 } from "./firing";
+
+export {
+  DEFAULT_FORWARD_MOUNT,
+  OBSERVER_INCAPACITATE_LEVEL,
+  WEAPON_AMMO_PER_SHOT,
+  ammoForPool,
+  canUseWeaponMount,
+  isObserverIncapacitated,
+  resolveWeaponMounts,
+  spendAmmo,
+} from "./weapons";
+export type {
+  WeaponAmmoPool,
+  WeaponArc,
+  WeaponMountDefinition,
+  WeaponMountKind,
+} from "./weapons";
+
+export {
+  OBJECTIVE_STATUSES,
+  OBJECTIVE_TYPES,
+  MISSION_OUTCOMES,
+  PHOTOGRAPHY_TUNING,
+  axialRectangle,
+  cloneMissionState,
+  createMissionState,
+  deserializeMissionState,
+  evaluateMission,
+  getMissionArea,
+  getObjectiveState,
+  isHexInMissionArea,
+  missionObjectiveLabel,
+  qualifiesPhotographyTurn,
+  requiredPhotoTurns,
+  serializeMissionState,
+} from "./mission";
+export type {
+  MissionAreaDefinition,
+  MissionDefinition,
+  MissionEvaluationContext,
+  MissionOutcome,
+  MissionState,
+  ObjectiveDefinition,
+  ObjectiveState,
+  ObjectiveStatus,
+  ObjectiveType,
+  PhotographAreaObjectiveDefinition,
+  ReachAreaObjectiveDefinition,
+  ReturnToAreaObjectiveDefinition,
+  SurviveObjectiveDefinition,
+} from "./mission";
+
+export {
+  OPERATIONAL_BOARD,
+  PROTOTYPE_BOARD,
+  TACTICAL_TERRITORIES,
+  TERRITORY_BANDS,
+  assertHexOnBoard,
+  buildTerritoryIndex,
+  createDefaultOperationalMap,
+  indexOperationalMap,
+  isHexInArea,
+  isInEnemyTerritory,
+  isInFriendlyTerritory,
+  isInNoMansLand,
+  tacticalTerritoryAt,
+  territoryBandAt,
+} from "./territory";
+export type {
+  BoardSize,
+  OperationalMapDefinition,
+  TacticalTerritory,
+  TerritoryBand,
+  TerritoryIndex,
+} from "./territory";

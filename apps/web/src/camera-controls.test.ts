@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  actionFrame,
   boardCenter,
   cameraLookAt,
   cameraWorldView,
@@ -166,5 +167,51 @@ describe("camera controls", () => {
     const after = viewCenterFromScroll(zoomed.x, zoomed.y, viewW, viewH);
     expect(after.x).toBeCloseTo(center.x);
     expect(after.y).toBeCloseTo(center.y);
+  });
+});
+
+describe("actionFrame", () => {
+  const insets = { left: 0, right: 0, top: 0, bottom: 100 };
+
+  it("returns undefined with no points", () => {
+    expect(actionFrame([], 800, 600, insets, 0.5)).toBeUndefined();
+  });
+
+  it("never zooms out past the overview fit", () => {
+    const frame = actionFrame(
+      [
+        { x: 0, y: 0 },
+        { x: 10000, y: 10000 },
+      ],
+      800,
+      600,
+      insets,
+      0.5,
+    );
+    expect(frame?.zoom).toBe(0.5);
+  });
+
+  it("caps the close-up for a single aircraft", () => {
+    const frame = actionFrame([{ x: 100, y: 100 }], 800, 600, insets, 0.5, 150, 2);
+    expect(frame?.zoom).toBe(1);
+    expect(frame?.x).toBe(100);
+    // Bottom HUD inset shifts the look point down so the plane sits in the usable area.
+    expect(frame?.y).toBeGreaterThan(100);
+  });
+
+  it("frames two aircraft between the extremes", () => {
+    const frame = actionFrame(
+      [
+        { x: 0, y: 0 },
+        { x: 400, y: 0 },
+      ],
+      800,
+      600,
+      insets,
+      1,
+      100,
+    );
+    expect(frame?.zoom).toBeCloseTo(1.5);
+    expect(frame?.x).toBe(200);
   });
 });

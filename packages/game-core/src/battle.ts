@@ -20,14 +20,20 @@ export const BATTLE_PHASES: readonly BattlePhase[] = [
   "finished",
 ];
 
+/** Airframe / pilot components present on every aircraft. */
 export const DAMAGE_COMPONENTS = ["engine", "wings", "controls", "pilot"] as const;
-export type DamageComponent = (typeof DAMAGE_COMPONENTS)[number];
+/** Optional crew station for two-seaters (rear gunner / observer). */
+export const CREW_DAMAGE_COMPONENTS = ["observer"] as const;
+export const ALL_DAMAGE_COMPONENTS = [...DAMAGE_COMPONENTS, ...CREW_DAMAGE_COMPONENTS] as const;
+export type DamageComponent = (typeof ALL_DAMAGE_COMPONENTS)[number];
 
 export interface DamageState {
   engine: number;
   wings: number;
   controls: number;
   pilot: number;
+  /** Observer / rear gunner. Meaningful when the type lists `observer` in damageComponents. */
+  observer: number;
 }
 
 export interface AircraftState {
@@ -38,7 +44,10 @@ export interface AircraftState {
   heading: Direction;
   altitude: number;
   energy: number;
+  /** Primary / forward-gun ammo pool. */
   ammo: number;
+  /** Rear-flexible ammo pool (0 when the type has no rear mount). */
+  rearAmmo: number;
   damage: DamageState;
   destroyed: boolean;
   disengaged: boolean;
@@ -62,7 +71,8 @@ export interface AircraftDraft {
   altitude?: number;
   energy?: number;
   ammo?: number;
-  damage?: DamageState;
+  rearAmmo?: number;
+  damage?: Partial<DamageState>;
   destroyed?: boolean;
   disengaged?: boolean;
 }
@@ -82,6 +92,7 @@ export function createDamageState(partial?: Partial<DamageState>): DamageState {
     wings: clampComponentDamage(partial?.wings ?? 0),
     controls: clampComponentDamage(partial?.controls ?? 0),
     pilot: clampComponentDamage(partial?.pilot ?? 0),
+    observer: clampComponentDamage(partial?.observer ?? 0),
   };
 }
 
@@ -96,6 +107,7 @@ export function createAircraft(draft: AircraftDraft): AircraftState {
     altitude: clampAltitude(draft.altitude ?? 2),
     energy: clampEnergy(draft.energy ?? 2),
     ammo: clampAmmo(draft.ammo ?? 0),
+    rearAmmo: clampAmmo(draft.rearAmmo ?? 0),
     damage,
     destroyed: (draft.destroyed ?? false) || damage.pilot >= COMPONENT_DAMAGE_MAX,
     disengaged: draft.disengaged ?? false,

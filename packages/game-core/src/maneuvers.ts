@@ -24,6 +24,9 @@ export interface ManeuverPrimitive {
   forward: 0 | 1;
 }
 
+/** Data tags — mission/photography logic must use these, never hardcode maneuver ids. */
+export type ManeuverTag = "photo-stable";
+
 export interface ManeuverDefinition {
   id: string;
   name: string;
@@ -32,7 +35,10 @@ export interface ManeuverDefinition {
   energyDelta: number;
   energyProfile: "standard" | "hard-turn";
   minAgility: number;
+  /** Optional capability tags (e.g. photography-stable flight). */
+  tags?: readonly ManeuverTag[];
 }
+
 
 export interface ManeuverStep {
   hex: Hex;
@@ -60,6 +66,8 @@ export const STRAIGHT: ManeuverDefinition = {
   energyDelta: 0,
   energyProfile: "standard",
   minAgility: 1,
+  /** Level, non-turning path — valid reconnaissance photography pass. */
+  tags: ["photo-stable"],
 };
 
 export const GENTLE_LEFT: ManeuverDefinition = {
@@ -243,6 +251,24 @@ export function getManeuver(id: string): ManeuverDefinition | undefined {
   return PROTOTYPE_MANEUVERS.find((maneuver) => maneuver.id === id);
 }
 
+export function maneuverHasTag(maneuver: ManeuverDefinition, tag: ManeuverTag | string): boolean {
+  return maneuver.tags?.includes(tag as ManeuverTag) === true;
+}
+
+/** True when every id resolves and carries `tag` (empty list ⇒ false). */
+export function maneuversAllHaveTag(
+  maneuverIds: readonly string[],
+  tag: ManeuverTag | string,
+): boolean {
+  if (maneuverIds.length === 0) {
+    return false;
+  }
+  return maneuverIds.every((id) => {
+    const maneuver = getManeuver(id);
+    return maneuver !== undefined && maneuverHasTag(maneuver, tag);
+  });
+}
+
 export function resolveEnergyDelta(
   maneuver: ManeuverDefinition,
   agility: number,
@@ -322,11 +348,13 @@ export function availableManeuvers(
   );
 }
 
+export type ManeuverPose = Pick<AircraftState, "hex" | "heading" | "altitude" | "energy"> & {
+  damage?: DamageState;
+  destroyed?: boolean;
+};
+
 export function calculateManeuverPath(
-  aircraft: Pick<AircraftState, "hex" | "heading" | "altitude" | "energy"> & {
-    damage?: DamageState;
-    destroyed?: boolean;
-  },
+  aircraft: ManeuverPose,
   maneuver: ManeuverDefinition,
   agility: number,
 ): ManeuverResult | undefined {
@@ -370,6 +398,78 @@ export function calculateManeuverPath(
     altitudeDelta: finalAltitude - aircraft.altitude,
     energyDelta: finalEnergy - aircraft.energy,
   };
+}
+
+/**
+ * Chains full maneuvers end-to-end. Each id must be legal at the pose after prior segments.
+ * Returns undefined if the queue is empty or any segment is illegal / unknown.
+ */
+export function calculateManeuverQueuePath(
+  aircraft: ManeuverPose,
+  maneuverIds: readonly string[],
+  agility: number,
+  allowedIds: readonly string[],
+): ManeuverResult | undefined {
+  if (maneuverIds.length === 0) {
+    return undefined;
+  }
+
+  let pose = copyManeuverPose(aircraft);
+  const steps: ManeuverStep[] = [];
+  const startAltitude = aircraft.altitude;
+  const startEnergy = aircraft.energy;
+
+  for (const id of maneuverIds) {
+    if (!allowedIds.includes(id)) {
+      return undefined;
+    }
+    const maneuver = getManeuver(id);
+    if (maneuver === undefined) {
+      return undefined;
+    }
+    const segment = calculateManeuverPath(pose, maneuver, agility);
+    if (segment === undefined) {
+      return undefined;
+    }
+    steps.push(...segment.steps);
+    pose = copyManeuverPose({
+      hex: { q: segment.final.hex.q, r: segment.final.hex.r },
+      heading: segment.final.heading,
+      altitude: segment.final.altitude,
+      energy: segment.final.energy,
+      ...(aircraft.damage !== undefined ? { damage: aircraft.damage } : {}),
+      ...(aircraft.destroyed !== undefined ? { destroyed: aircraft.destroyed } : {}),
+    });
+  }
+
+  const final = steps[steps.length - 1];
+  if (final === undefined) {
+    return undefined;
+  }
+
+  return {
+    maneuverId: maneuverIds.join("+"),
+    steps,
+    final,
+    altitudeDelta: final.altitude - startAltitude,
+    energyDelta: final.energy - startEnergy,
+  };
+}
+
+function copyManeuverPose(source: ManeuverPose): ManeuverPose {
+  const pose: ManeuverPose = {
+    hex: { q: source.hex.q, r: source.hex.r },
+    heading: source.heading,
+    altitude: source.altitude,
+    energy: source.energy,
+  };
+  if (source.damage !== undefined) {
+    pose.damage = source.damage;
+  }
+  if (source.destroyed !== undefined) {
+    pose.destroyed = source.destroyed;
+  }
+  return pose;
 }
 
 function hasHeadingChange(maneuver: ManeuverDefinition): boolean {

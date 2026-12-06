@@ -87,6 +87,7 @@ export function renderManeuverSelector(
     button.type = "button";
     button.className = "maneuver-radial-btn";
     button.dataset.maneuverId = option.definition.id;
+    button.title = option.definition.name;
     if (option.definition.id === selectedId) {
       button.classList.add("selected");
     }
@@ -98,19 +99,11 @@ export function renderManeuverSelector(
     const icon = document.createElement("span");
     icon.className = "maneuver-icon";
     icon.textContent = slot.icon;
+    button.append(icon);
 
-    const label = document.createElement("span");
-    label.className = "maneuver-radial-label";
-    label.textContent = slot.short;
-
-    button.append(icon, label);
     if (option.blocked !== undefined) {
       button.disabled = true;
       button.classList.add("blocked");
-      const reason = document.createElement("span");
-      reason.className = "maneuver-reason";
-      reason.textContent = option.blocked;
-      button.append(reason);
       button.setAttribute("aria-label", `${option.definition.name}, ${option.blocked}`);
     } else {
       button.disabled = disabled;

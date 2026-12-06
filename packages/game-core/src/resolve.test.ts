@@ -20,8 +20,8 @@ const ALL_IDS = [...PROTOTYPE_MANEUVER_IDS];
 
 const capabilities: GetAircraftCapabilities = (typeId) => {
   const byType: Record<string, AircraftCapabilities> = {
-    [CAMEL]: { agility: 3, maneuverIds: ALL_IDS },
-    [ALBATROS]: { agility: 2, maneuverIds: ALL_IDS },
+    [CAMEL]: { agility: 3, maneuverIds: ALL_IDS, maneuversPerTurn: 1 },
+    [ALBATROS]: { agility: 2, maneuverIds: ALL_IDS, maneuversPerTurn: 1 },
   };
   return byType[typeId];
 };
@@ -108,7 +108,7 @@ function fourShip(): BattleState {
 }
 
 function order(aircraftId: string, maneuverId: string): AircraftOrder {
-  return { aircraftId, maneuverId };
+  return { aircraftId, maneuverIds: [maneuverId] };
 }
 
 function craft(
@@ -145,25 +145,53 @@ function moves(
 describe("hasCompleteOrders", () => {
   it("requires a valid order for every living player aircraft", () => {
     const state = battle();
-    expect(hasCompleteOrders(state, "allied", [])).toBe(false);
-    expect(hasCompleteOrders(state, "allied", [order("camel-1", "straight")])).toBe(true);
+    expect(hasCompleteOrders(state, "allied", [], capabilities)).toBe(false);
+    expect(hasCompleteOrders(state, "allied", [order("camel-1", "straight")], capabilities)).toBe(
+      true,
+    );
   });
 
   it("requires orders for both Camels in a 2v2", () => {
     const state = fourShip();
-    expect(hasCompleteOrders(state, "allied", [order("camel-1", "straight")])).toBe(false);
+    expect(hasCompleteOrders(state, "allied", [order("camel-1", "straight")], capabilities)).toBe(
+      false,
+    );
     expect(
-      hasCompleteOrders(state, "allied", [
-        order("camel-1", "straight"),
-        order("camel-2", "gentle-left"),
-      ]),
+      hasCompleteOrders(
+        state,
+        "allied",
+        [order("camel-1", "straight"), order("camel-2", "gentle-left")],
+        capabilities,
+      ),
     ).toBe(true);
     expect(
-      hasCompleteOrders(state, "allied", [
-        order("camel-1", "straight"),
-        order("camel-2", "gentle-left"),
-        order("albatros-1", "dive"),
-      ]),
+      hasCompleteOrders(
+        state,
+        "allied",
+        [
+          order("camel-1", "straight"),
+          order("camel-2", "gentle-left"),
+          order("albatros-1", "dive"),
+        ],
+        capabilities,
+      ),
+    ).toBe(true);
+  });
+
+  it("requires a full maneuver queue when maneuversPerTurn is greater than one", () => {
+    const multi: GetAircraftCapabilities = (typeId) => {
+      const base = capabilities(typeId);
+      return base === undefined ? undefined : { ...base, maneuversPerTurn: 2 };
+    };
+    const state = battle();
+    expect(hasCompleteOrders(state, "allied", [order("camel-1", "straight")], multi)).toBe(false);
+    expect(
+      hasCompleteOrders(
+        state,
+        "allied",
+        [{ aircraftId: "camel-1", maneuverIds: ["straight", "gentle-left"] }],
+        multi,
+      ),
     ).toBe(true);
   });
 });

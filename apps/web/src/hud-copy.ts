@@ -1,5 +1,5 @@
 import type { AircraftState, DamageState, FiringOpportunity, ManeuverDefinition, ManeuverResult } from "@aces/game-core";
-import { ENERGY_MAX } from "@aces/game-core";
+import { ENERGY_MAX, getManeuver } from "@aces/game-core";
 import { HEADING_LABELS, SIDE_LABELS } from "./aircraft-marker";
 import { formatAltitudeChange, formatAltitudeExact, formatEnergyPips } from "./altitude-presentation";
 
@@ -41,6 +41,22 @@ export function renderManeuverPreviewCopy(
   ].join("\n");
 }
 
+export function renderQueuePreviewCopy(
+  aircraft: AircraftState,
+  maneuverIds: readonly string[],
+  result: ManeuverResult,
+): string {
+  const names = maneuverIds
+    .map((id) => getManeuver(id)?.name.toUpperCase() ?? id.toUpperCase())
+    .join(" → ");
+  return [
+    names,
+    formatAltitudeChange(aircraft.altitude, result.final.altitude),
+    `ENERGY ${formatEnergyPips(aircraft.energy, ENERGY_MAX)} → ${formatEnergyPips(result.final.energy, ENERGY_MAX)}`,
+    `HDG ${HEADING_LABELS[aircraft.heading]} → ${HEADING_LABELS[result.final.heading]}`,
+  ].join("\n");
+}
+
 export function renderDockPrimary(aircraft: AircraftState, callsign: string, typeName: string): string {
   return [
     callsign,
@@ -51,14 +67,25 @@ export function renderDockPrimary(aircraft: AircraftState, callsign: string, typ
   ].join("  ·  ");
 }
 
-export function renderDockOrder(previewName: string | undefined, blockedHint: string | undefined): string {
-  if (blockedHint !== undefined && previewName === undefined) {
+/** Compact slot readout e.g. `2/3 · Straight → Dive · —`. */
+export function formatManeuverQueueSlots(maneuverIds: readonly string[], slots: number): string {
+  const filled = maneuverIds.length;
+  const parts: string[] = [];
+  for (let i = 0; i < slots; i += 1) {
+    const id = maneuverIds[i];
+    parts.push(id === undefined ? "—" : (getManeuver(id)?.name ?? id));
+  }
+  return `${String(filled)}/${String(slots)} · ${parts.join(" → ")}`;
+}
+
+export function renderDockOrder(queueLine: string | undefined, blockedHint: string | undefined): string {
+  if (blockedHint !== undefined && queueLine === undefined) {
     return blockedHint;
   }
-  if (previewName === undefined) {
-    return "Pick a maneuver on the map";
+  if (queueLine === undefined) {
+    return "Tap aircraft → pick maneuver";
   }
-  return `Order: ${previewName}`;
+  return queueLine;
 }
 
 export function renderFiringCopy(shots: readonly FiringOpportunity[], names: ReadonlyMap<string, string>): string {

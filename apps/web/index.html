@@ -40,6 +40,7 @@
         <div id="chrome-buttons">
           <button id="reset-btn" type="button">RESTART</button>
           <button id="change-battle-btn" type="button">1v1 / 2v2</button>
+          <button id="sound-btn" type="button" aria-pressed="true">SOUND ON</button>
           <button id="debug-toggle-btn" type="button">DEBUG</button>
         </div>
       </div>
@@ -95,8 +96,9 @@
     <div id="planning-dock">
       <div id="dock-status">
         <div id="dock-primary">Tap a Camel</div>
-        <div id="dock-order">Pick a maneuver on the map</div>
+        <div id="dock-order">Tap aircraft to choose maneuvers</div>
       </div>
+      <button id="undo-order-btn" type="button" disabled>UNDO</button>
       <button id="execute-btn" type="button" disabled>EXECUTE</button>
     </div>
     <div id="maneuver-selector" hidden></div>

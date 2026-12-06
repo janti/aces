@@ -9,6 +9,8 @@ export interface AircraftVisual {
 const VISUAL_BY_TYPE: Readonly<Record<string, AircraftVisual>> = {
   "sopwith-camel": { artId: "camel", textureKey: "aircraft-camel" },
   "albatros-dv": { artId: "albatros", textureKey: "aircraft-albatros" },
+  /** Vector art only for Checkpoint 3 — distinctive two-seater silhouette. */
+  re8: { artId: "re8" },
 };
 
 export const AIRCRAFT_TEXTURE_MANIFEST: readonly { key: string; url: string }[] = [

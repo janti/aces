@@ -1,4 +1,10 @@
-import { axialToOddQOffset, frontLineRows, oddQOffsetToAxial, type Hex } from "@aces/game-core";
+import {
+  axialToOddQOffset,
+  frontLineRows,
+  oddQOffsetToAxial,
+  territoryBandAt,
+  type Hex,
+} from "@aces/game-core";
 import type { GameObjects } from "phaser";
 import { BOARD_COLUMNS, BOARD_ROWS, HEX_SIZE } from "./config";
 import {
@@ -32,13 +38,22 @@ const HAZE = 0xc5c0a8;
 
 export type FrontBand = "trench" | "noman" | "field";
 
-/** Two 1-hex trench belts with two hexes of no-man's-land between, spanning every column. */
+export interface BattlefieldBoardSize {
+  columns: number;
+  rows: number;
+}
+
+/**
+ * Visual paint categories derived from authoritative {@link territoryBandAt}.
+ * Do not invent separate gameplay territory here — use game-core.
+ */
 export function frontBandForRow(row: number, boardRows: number = BOARD_ROWS): FrontBand {
-  const front = frontLineRows(boardRows);
-  if (row === front.northTrench || row === front.southTrench) {
+  const sample = oddQOffsetToAxial(0, row);
+  const band = territoryBandAt(sample, boardRows, "allied");
+  if (band === "friendly_trenches" || band === "enemy_trenches") {
     return "trench";
   }
-  if (row === front.noManNorth || row === front.noManSouth) {
+  if (band === "no_mans_land") {
     return "noman";
   }
   return "field";
@@ -51,6 +66,7 @@ export function drawBattlefield(
   seed: number,
   debug: BattlefieldDebug | boolean = {},
   textured = false,
+  board: BattlefieldBoardSize = { columns: BOARD_COLUMNS, rows: BOARD_ROWS },
 ): void {
   const flags: BattlefieldDebug = typeof debug === "boolean" ? { grid: debug } : debug;
   terrain.clear();
@@ -58,8 +74,8 @@ export function drawBattlefield(
   const rng = createVisualRng(presentationSeed(seed));
   const playable = boardPixelBounds(hexes, HEX_SIZE);
   const frame = visualTerrainBounds(playable);
-  const fringe = fringeHexes(hexes, BOARD_COLUMNS, BOARD_ROWS);
-  const front = frontLineRows(BOARD_ROWS);
+  const fringe = fringeHexes(hexes, board.columns, board.rows);
+  const front = frontLineRows(board.rows);
   const northY = rowCenterY(front.northTrench);
   const southY = rowCenterY(front.southTrench);
 

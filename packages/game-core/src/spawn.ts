@@ -45,6 +45,7 @@ export interface SpawnMember {
   altitude?: number;
   energy?: number;
   ammo?: number;
+  rearAmmo?: number;
 }
 
 export interface SpawnForce {
@@ -100,6 +101,7 @@ export function spawnForces(
         altitude: member.altitude ?? tuning.defaultAltitude,
         energy: member.energy ?? tuning.defaultEnergy,
         ...(member.ammo !== undefined ? { ammo: member.ammo } : {}),
+        ...(member.rearAmmo !== undefined ? { rearAmmo: member.rearAmmo } : {}),
       });
     }
   }

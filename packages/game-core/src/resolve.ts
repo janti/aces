@@ -1,4 +1,12 @@
-import { cloneBattleState, livingAircraft, type AircraftState, type BattleState, type Side } from "./battle";
+import {
+  DAMAGE_COMPONENTS,
+  cloneBattleState,
+  livingAircraft,
+  type AircraftState,
+  type BattleState,
+  type DamageComponent,
+  type Side,
+} from "./battle";
 import { isOnBattleBoard } from "./board";
 import { resolveShot } from "./combat";
 import type { BattleEvent, TurnResult } from "./events";
@@ -9,15 +17,28 @@ import {
   type FiringOpportunity,
 } from "./firing";
 import type { Hex } from "./hex";
-import { calculateManeuverPath, getManeuver, type ManeuverResult, type ManeuverStep } from "./maneuvers";
-import { orderFor, type AircraftOrder } from "./orders";
+import {
+  calculateManeuverQueuePath,
+  type ManeuverResult,
+  type ManeuverStep,
+} from "./maneuvers";
+import { isOrderComplete, orderFor, type AircraftOrder } from "./orders";
 import { evaluateBattle } from "./outcome";
 import type { SeededRng } from "./rng";
-import { clampAmmo } from "./tuning";
+import {
+  canUseWeaponMount,
+  resolveWeaponMounts,
+  spendAmmo,
+  type WeaponMountDefinition,
+} from "./weapons";
 
 export interface AircraftCapabilities {
   agility: number;
   maneuverIds: readonly string[];
+  /** How many maneuvers this type queues per planning turn. */
+  maneuversPerTurn: number;
+  weaponMounts?: readonly WeaponMountDefinition[];
+  damageComponents?: readonly DamageComponent[];
 }
 
 export type GetAircraftCapabilities = (typeId: string) => AircraftCapabilities | undefined;
@@ -26,9 +47,16 @@ export function hasCompleteOrders(
   state: BattleState,
   side: Side,
   orders: readonly AircraftOrder[],
+  getCapabilities: GetAircraftCapabilities,
 ): boolean {
   const required = livingAircraft(state, side);
-  return required.length > 0 && required.every((aircraft) => orderFor(orders, aircraft.id) !== undefined);
+  return (
+    required.length > 0 &&
+    required.every((aircraft) => {
+      const slots = getCapabilities(aircraft.typeId)?.maneuversPerTurn ?? 1;
+      return isOrderComplete(orderFor(orders, aircraft.id), slots);
+    })
+  );
 }
 
 /**
@@ -111,7 +139,7 @@ export function resolveTurn(
       }
     }
 
-    resolveFiring(working, stepIndex, events, rng);
+    resolveFiring(working, stepIndex, events, rng, getCapabilities);
   }
 
   next.aircraft = working;
@@ -133,14 +161,19 @@ function pathForOrder(
     return undefined;
   }
   const capabilities = getCapabilities(aircraft.typeId);
-  const maneuver = getManeuver(order.maneuverId);
-  if (capabilities === undefined || maneuver === undefined) {
+  if (capabilities === undefined) {
     return undefined;
   }
-  if (!capabilities.maneuverIds.includes(maneuver.id)) {
+  const slots = Math.max(1, capabilities.maneuversPerTurn);
+  if (order.maneuverIds.length !== slots) {
     return undefined;
   }
-  return calculateManeuverPath(aircraft, maneuver, capabilities.agility);
+  return calculateManeuverQueuePath(
+    aircraft,
+    order.maneuverIds,
+    capabilities.agility,
+    capabilities.maneuverIds,
+  );
 }
 
 function poseAt(
@@ -222,24 +255,39 @@ function resolveFiring(
   stepIndex: number,
   events: BattleEvent[],
   rng: SeededRng,
+  getCapabilities: GetAircraftCapabilities,
 ): void {
-  const cost = FIRING_TUNING.ammoPerShot;
   const living = aircraft
     .filter((item) => !item.destroyed && !item.disengaged)
     .sort((a, b) => a.id.localeCompare(b.id));
   const shots: FiringOpportunity[] = [];
 
   for (const shooter of living) {
-    if (shooter.ammo < cost) {
-      continue;
+    const capabilities = getCapabilities(shooter.typeId);
+    const mounts = resolveWeaponMounts(capabilities?.weaponMounts);
+    for (const mount of mounts) {
+      if (!canUseWeaponMount(shooter, mount)) {
+        continue;
+      }
+      const best = pickBestFiringOpportunity(
+        evaluateFiringOpportunities(shooter, living, { stepIndex }, mount),
+      );
+      if (best === undefined) {
+        continue;
+      }
+      shots.push(best);
+      spendAmmo(shooter, mount.ammoPool, FIRING_TUNING.ammoPerShot);
     }
-    const best = pickBestFiringOpportunity(evaluateFiringOpportunities(shooter, living));
-    if (best === undefined) {
-      continue;
-    }
-    shots.push(best);
-    shooter.ammo = clampAmmo(shooter.ammo - cost);
   }
+
+  // Deterministic order: shooter id, then mount id, then target id (already in pick).
+  shots.sort((a, b) => {
+    const shooter = a.shooterId.localeCompare(b.shooterId);
+    if (shooter !== 0) {
+      return shooter;
+    }
+    return a.weaponMountId.localeCompare(b.weaponMountId);
+  });
 
   for (const shot of shots) {
     events.push({
@@ -249,16 +297,27 @@ function resolveFiring(
       quality: shot.quality,
       range: shot.range,
       stepIndex,
+      weaponMountId: shot.weaponMountId,
+      arc: shot.arc,
     });
     const target = aircraft.find((item) => item.id === shot.targetId);
     if (target === undefined || target.destroyed) {
       continue;
     }
+    const targetCaps = getCapabilities(target.typeId);
+    const components: readonly DamageComponent[] =
+      targetCaps?.damageComponents ?? DAMAGE_COMPONENTS;
     events.push(
-      ...resolveShot(target, shot.quality, rng, {
-        shooterId: shot.shooterId,
-        stepIndex,
-      }),
+      ...resolveShot(
+        target,
+        shot.quality,
+        rng,
+        {
+          shooterId: shot.shooterId,
+          stepIndex,
+        },
+        components,
+      ),
     );
   }
 }
@@ -284,6 +343,7 @@ function cloneAircraft(aircraft: AircraftState): AircraftState {
     ...aircraft,
     hex: copyHex(aircraft.hex),
     damage: { ...aircraft.damage },
+    rearAmmo: aircraft.rearAmmo,
   };
 }
 

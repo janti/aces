@@ -1,4 +1,9 @@
-import { DAMAGE_COMPONENTS, type AircraftState, type DamageState } from "./battle";
+import {
+  DAMAGE_COMPONENTS,
+  type AircraftState,
+  type DamageComponent,
+  type DamageState,
+} from "./battle";
 import type { DamageEvent, DestroyedEvent, DestroyedReason, HitEvent, MissEvent } from "./events";
 import type { ShotQuality } from "./firing";
 import type { SeededRng } from "./rng";
@@ -51,12 +56,14 @@ export interface ShotMeta {
  * Applies one shot to a living target using the RNG sequence:
  * hit roll, then catastrophic roll, then component index.
  * Mutates `target`. Caller emits the preceding FireEvent.
+ * `damageComponents` limits which stations can be hit (fighters omit observer).
  */
 export function resolveShot(
   target: AircraftState,
   quality: ShotQuality,
   rng: SeededRng,
   meta: ShotMeta,
+  damageComponents: readonly DamageComponent[] = DAMAGE_COMPONENTS,
 ): Array<HitEvent | MissEvent | DamageEvent | DestroyedEvent> {
   if (target.destroyed) {
     return [];
@@ -90,7 +97,8 @@ export function resolveShot(
     return events;
   }
 
-  const component = DAMAGE_COMPONENTS[rng.nextInt(DAMAGE_COMPONENTS.length)] ?? "engine";
+  const pool = damageComponents.length > 0 ? damageComponents : DAMAGE_COMPONENTS;
+  const component = pool[rng.nextInt(pool.length)] ?? "engine";
   const before = target.damage[component];
   const after = clampComponentDamage(before + DAMAGE_TUNING.damageAmount[quality]);
   target.damage = { ...target.damage, [component]: after };

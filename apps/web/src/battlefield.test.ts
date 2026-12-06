@@ -11,6 +11,15 @@ describe("frontBandForRow", () => {
     expect(frontBandForRow(5, 16)).toBe("field");
     expect(frontBandForRow(10, 16)).toBe("field");
   });
+
+  it("follows game-core territory bands on the operational 30-row board", () => {
+    expect(frontBandForRow(13, 30)).toBe("trench");
+    expect(frontBandForRow(14, 30)).toBe("noman");
+    expect(frontBandForRow(15, 30)).toBe("noman");
+    expect(frontBandForRow(16, 30)).toBe("trench");
+    expect(frontBandForRow(2, 30)).toBe("field");
+    expect(frontBandForRow(28, 30)).toBe("field");
+  });
 });
 
 describe("roadHexesBySide", () => {

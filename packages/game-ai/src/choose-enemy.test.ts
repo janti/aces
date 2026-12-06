@@ -42,7 +42,8 @@ describe("chooseEnemyOrders", () => {
       return;
     }
     const legal = availableManeuvers(aircraft, aircraftType.agility, aircraftType.maneuverIds);
-    expect(legal.map((maneuver) => maneuver.id)).toContain(orders[0]?.maneuverId);
+    expect(orders[0]?.maneuverIds).toHaveLength(aircraftType.maneuversPerTurn);
+    expect(legal.map((maneuver) => maneuver.id)).toContain(orders[0]?.maneuverIds[0]);
   });
 
   it("prefers Straight when it is legal and no foe is nearby", () => {
@@ -59,7 +60,9 @@ describe("chooseEnemyOrders", () => {
         },
       ],
     });
-    expect(chooseEnemyOrders(state)).toEqual([{ aircraftId: "albatros-1", maneuverId: "straight" }]);
+    expect(chooseEnemyOrders(state)).toEqual([
+      { aircraftId: "albatros-1", maneuverIds: ["straight", "straight"] },
+    ]);
   });
 
   it("prefers an obvious firing opportunity over irrelevant movement", () => {
@@ -84,7 +87,7 @@ describe("chooseEnemyOrders", () => {
       ],
     });
     const plan = planEnemyTurn(state, "central", createRng(1));
-    const chosen = plan.orders[0]?.maneuverId;
+    const chosen = plan.orders[0]?.maneuverIds[0];
     expect(chosen).toBeDefined();
     expect(chosen).not.toBe("hard-left");
     expect(chosen).not.toBe("hard-right");
@@ -121,7 +124,7 @@ describe("chooseEnemyOrders", () => {
     });
     const orders = chooseEnemyOrders(state, "central", createRng(3));
     expect(orders).toHaveLength(1);
-    const maneuverId = orders[0]?.maneuverId ?? "";
+    const maneuverId = orders[0]?.maneuverIds[0] ?? "";
     expect(maneuverId).not.toBe("straight");
     expect(maneuverId).not.toBe("climb");
     expect(maneuverStaysOnBoard(state, maneuverId)).toBe(true);
@@ -159,9 +162,9 @@ describe("chooseEnemyOrders", () => {
     const orders = chooseEnemyOrders(state, "central", createRng(3));
     const edgeOrder = orders.find((order) => order.aircraftId === "albatros-1");
     expect(edgeOrder).toBeDefined();
-    expect(edgeOrder?.maneuverId).not.toBe("straight");
-    expect(edgeOrder?.maneuverId).not.toBe("climb");
-    expect(maneuverStaysOnBoard(state, edgeOrder?.maneuverId ?? "", "albatros-1")).toBe(true);
+    expect(edgeOrder?.maneuverIds[0]).not.toBe("straight");
+    expect(edgeOrder?.maneuverIds[0]).not.toBe("climb");
+    expect(maneuverStaysOnBoard(state, edgeOrder?.maneuverIds[0] ?? "", "albatros-1")).toBe(true);
   });
 
   it("repeats the same decision for the same seed and state", () => {
@@ -178,7 +181,7 @@ describe("chooseEnemyOrders", () => {
     const chosen = new Set<string>();
     for (let seed = 1; seed <= 40; seed += 1) {
       const orders = chooseEnemyOrders(base, "central", createRng(seed));
-      const maneuverId = orders[0]?.maneuverId;
+      const maneuverId = orders[0]?.maneuverIds[0];
       if (maneuverId !== undefined) {
         chosen.add(maneuverId);
       }
@@ -202,7 +205,8 @@ describe("chooseEnemyOrders", () => {
         continue;
       }
       const legal = availableManeuvers(aircraft, aircraftType.agility, aircraftType.maneuverIds);
-      expect(legal.map((maneuver) => maneuver.id)).toContain(order.maneuverId);
+      expect(order.maneuverIds).toHaveLength(aircraftType.maneuversPerTurn);
+      expect(legal.map((maneuver) => maneuver.id)).toContain(order.maneuverIds[0]);
     }
   });
 

@@ -1,6 +1,6 @@
 # Combat rules
 
-Aircraft types (Sopwith Camel, Albatros D.V) are data in `game-data`. The engine looks them up by `typeId` and must not special-case those ids.
+Aircraft types (Sopwith Camel, Albatros D.V, R.E.8) are data in `game-data`. The engine looks them up by `typeId` and must not special-case those ids.
 
 Players select a **maneuver**, never a destination hex. A maneuver is a relative path from the aircraft's current hex, heading, altitude, and energy. `calculateManeuverPath` returns every intermediate step.
 
@@ -31,7 +31,18 @@ Rotate is in 60° heading steps. Positive is clockwise (right). Values live in `
 - Dive at energy 3 is legal; energy stays at 3.
 - Invalid maneuvers are not offered.
 
-Camel agility 3: cheaper hard turns; its `maneuverIds` include tight turns. Albatros agility 2: hard turns cost 2 energy; it has no tight turns in data. Both share slips and diving banks. The engine never branches on `"sopwith-camel"` / `"albatros-dv"`.
+Camel agility 3: cheaper hard turns; its `maneuverIds` include tight turns. Albatros agility 2: hard turns cost 2 energy; it has no tight turns in data. Both share slips and diving banks. R.E.8 agility 1 / stability 3: two-seater recon set without tight turns; forward Vickers + rear Lewis mounts. The engine never branches on `"sopwith-camel"` / `"albatros-dv"` / `"re8"`.
+
+## Weapon mounts
+
+Mounts are data on the aircraft type (`weaponMounts`):
+
+| Kind | Arc | Ammo pool | Notes |
+|------|-----|-----------|--------|
+| `forward_fixed` | forward 120° cone | `ammo` | Default fighter guns |
+| `rear_flexible` | rear 120° cone (heading + 3) | `rearAmmo` | Requires conscious observer |
+
+Each living mount may fire once per synchronized movement step (best target per mount). `FireEvent` includes `weaponMountId` and `arc`. Observer damage ≥ 2 (`OBSERVER_INCAPACITATE_LEVEL`) silences rear mounts; the aircraft is not destroyed by observer hits alone. Fighters omit `observer` from `damageComponents` so random hits never land on a missing crew station.
 
 ## Starting positions
 
@@ -39,9 +50,13 @@ Camel agility 3: cheaper hard turns; its `maneuverIds` include tight turns. Alba
 
 ## Orders and simultaneous resolution
 
-The player assigns exactly one `AircraftOrder` `{ aircraftId, maneuverId }` to each living player aircraft. EXECUTE stays disabled until every surviving Camel has an order. Previewing a path does not mutate `BattleState`. `resolveTurn(state, playerOrders, enemyOrders, rng, getCapabilities)` is the authority: it clones input state and returns `{ state, events }`. All living aircraft share one synchronized step timeline. A destroyed or disengaged aircraft stops moving and firing.
+Each living aircraft queues **full maneuvers** for the turn — not destination hexes and not micro-steps. `AircraftOrder` is `{ aircraftId, maneuverIds: string[] }`. Length must equal the type's `maneuversPerTurn` from `game-data` (Camel **3**, Albatros D.V **2**, R.E.8 **2**). EXECUTE stays disabled until every surviving player aircraft has a complete queue. Previewing a path does not mutate `BattleState`.
 
-Maneuver paths are resolved in synchronized intermediate steps. If aircraft A has a 3-step maneuver and aircraft B has a 4-step maneuver, steps 1–3 run together. During step 4, A remains at its final pose (hex, heading, altitude, energy) while B completes the last step.
+Legality is **chained**: maneuver *n* must be legal at the pose after maneuvers `0..n-1` (energy, altitude, damage). `calculateManeuverQueuePath` concatenates each segment's steps into one path; firing still runs after every synchronized step.
+
+`resolveTurn(state, playerOrders, enemyOrders, rng, getCapabilities)` is the authority: it clones input state and returns `{ state, events }`. All living aircraft share one synchronized step timeline. A destroyed or disengaged aircraft stops moving and firing.
+
+Maneuver paths are resolved in synchronized intermediate steps. If aircraft A has a longer concatenated queue than aircraft B, shorter paths hold their final pose while longer ones finish remaining steps.
 
 Events are serializable game-space records (`turn-started`, `move`, `fire`, `hit`, `miss`, `damage`, `destroyed`, `disengaged`, `collision`, `turn-ended`). Move events include from/to hexes, heading, altitude, and energy. They must not include pixels or Phaser objects.
 
@@ -112,10 +127,10 @@ Enemy orders live in `game-ai`. Difficulty is 1–5 (`tuningForDifficulty`). Lev
 
 For each living enemy aircraft the heuristic:
 
-1. lists legal maneuvers from game-core
+1. lists legal maneuvers from game-core and greedily fills a `maneuversPerTurn` queue (best first, then best from the simulated pose, …)
 2. simulates each path (`calculateManeuverPath`)
 3. scores mid-path firing (`evaluateFiringOpportunity`), getting behind, range, altitude, energy, incoming shots, path style, and board-edge risk
 4. uses `evaluateBattle` on the resulting pose (leaving the map is a loss for that aircraft, even if a teammate remains)
 5. picks among scores within `scoreTolerance` using a seeded RNG (`state.seed + turn`)
 
-Same seed, state, and difficulty always choose the same maneuver. Near-equal alternatives can differ across seeds. In 2v2 with two living Camels, later aircraft prefer an unclaimed foe unless piling on is clearly better. Weights live in `packages/game-ai/src/tuning.ts`. Presentation DEBUG overlay (`apps/web`) can show AI scores; it is off for play.
+Same seed, state, and difficulty always choose the same queue. Near-equal alternatives can differ across seeds. In 2v2 with two living Camels, later aircraft prefer an unclaimed foe unless piling on is clearly better. Weights live in `packages/game-ai/src/tuning.ts`. Presentation DEBUG overlay (`apps/web`) can show AI scores; it is off for play.

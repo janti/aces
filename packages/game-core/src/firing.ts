@@ -5,10 +5,12 @@ import {
   hexDistance,
   hexEquals,
   hexSubtract,
+  rotateDirection,
   rotateHex,
   type Direction,
   type Hex,
 } from "./hex";
+import { DEFAULT_FORWARD_MOUNT, type WeaponArc, type WeaponMountDefinition } from "./weapons";
 
 export const FIRING_TUNING = {
   /** Maximum hex distance for a useful shot. */
@@ -46,6 +48,8 @@ export interface FiringOpportunity {
   attackAngle: AttackAngle;
   targetAspect: TargetAspect;
   quality: ShotQuality;
+  weaponMountId: string;
+  arc: WeaponArc;
 }
 
 const ORIGIN = hex(0, 0);
@@ -62,8 +66,32 @@ export function isInForwardArc(from: Hex, heading: Direction, to: Hex): boolean 
   return isLocalForwardCone(local);
 }
 
+/** Rear defensive sector: same 120° cone facing opposite the aircraft heading. */
+export function isInRearArc(from: Hex, heading: Direction, to: Hex): boolean {
+  return isInForwardArc(from, rotateDirection(heading, 3), to);
+}
+
+export function isInWeaponArc(
+  from: Hex,
+  heading: Direction,
+  to: Hex,
+  arc: WeaponArc,
+): boolean {
+  return arc === "rear" ? isInRearArc(from, heading, to) : isInForwardArc(from, heading, to);
+}
+
+/** Facing direction used for arc geometry (rear mounts look aft). */
+export function weaponFacing(heading: Direction, arc: WeaponArc): Direction {
+  return arc === "rear" ? rotateDirection(heading, 3) : heading;
+}
+
 /** Hexes in range 1..maxRange inside the forward arc. Phaser only renders these. */
 export function firingArcHexes(from: Hex, heading: Direction): Hex[] {
+  return weaponArcHexes(from, heading, "forward");
+}
+
+export function weaponArcHexes(from: Hex, heading: Direction, arc: WeaponArc): Hex[] {
+  const face = weaponFacing(heading, arc);
   const hexes: Hex[] = [];
   const max = FIRING_TUNING.maxRange;
   for (let q = -max; q <= max; q += 1) {
@@ -73,7 +101,7 @@ export function firingArcHexes(from: Hex, heading: Direction): Hex[] {
       if (range < 1 || range > max || !isLocalForwardCone(local)) {
         continue;
       }
-      hexes.push(hexAdd(from, rotateHex(local, heading)));
+      hexes.push(hexAdd(from, rotateHex(local, face)));
     }
   }
   return hexes.sort(compareHex);
@@ -83,6 +111,7 @@ export function evaluateFiringOpportunity(
   shooter: AircraftState,
   target: AircraftState,
   context: FiringContext = {},
+  mount: WeaponMountDefinition = DEFAULT_FORWARD_MOUNT,
 ): FiringOpportunity | null {
   void context;
   if (shooter.destroyed || shooter.disengaged || target.destroyed || target.disengaged) {
@@ -96,7 +125,7 @@ export function evaluateFiringOpportunity(
   if (range < 1 || range > FIRING_TUNING.maxRange) {
     return null;
   }
-  if (!isInForwardArc(shooter.hex, shooter.heading, target.hex)) {
+  if (!isInWeaponArc(shooter.hex, shooter.heading, target.hex, mount.arc)) {
     return null;
   }
 
@@ -105,7 +134,8 @@ export function evaluateFiringOpportunity(
     return null;
   }
 
-  const attackAngle = classifyAttackAngle(shooter.hex, shooter.heading, target.hex);
+  const face = weaponFacing(shooter.heading, mount.arc);
+  const attackAngle = classifyAttackAngle(shooter.hex, face, target.hex);
   const targetAspect = classifyTargetAspect(shooter.hex, target.hex, target.heading);
   const quality = shotQuality(range, attackAngle, targetAspect, altitudeDelta);
 
@@ -117,6 +147,8 @@ export function evaluateFiringOpportunity(
     attackAngle,
     targetAspect,
     quality,
+    weaponMountId: mount.id,
+    arc: mount.arc,
   };
 }
 
@@ -124,10 +156,11 @@ export function evaluateFiringOpportunities(
   shooter: AircraftState,
   aircraft: readonly AircraftState[],
   context: FiringContext = {},
+  mount: WeaponMountDefinition = DEFAULT_FORWARD_MOUNT,
 ): FiringOpportunity[] {
   const opportunities: FiringOpportunity[] = [];
   for (const target of aircraft) {
-    const opportunity = evaluateFiringOpportunity(shooter, target, context);
+    const opportunity = evaluateFiringOpportunity(shooter, target, context, mount);
     if (opportunity !== null) {
       opportunities.push(opportunity);
     }
@@ -141,7 +174,7 @@ const QUALITY_RANK: Record<ShotQuality, number> = {
   excellent: 3,
 };
 
-/** One shot per shooter: best quality, then closest, then target id. */
+/** One shot per mount: best quality, then closest, then target id. */
 export function pickBestFiringOpportunity(
   opportunities: readonly FiringOpportunity[],
 ): FiringOpportunity | undefined {

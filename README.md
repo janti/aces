@@ -4,7 +4,7 @@ Browser-first, turn-based World War I aerial combat. You do not pick destination
 
 The design idea: **predict where the enemy will fly, and put yourself in a firing position.**
 
-Milestone 1 is a playable 1v1 / 2v2 dogfight for gameplay evaluation. Milestone 1.5 adds presentation (Western Front map, top-down aircraft art, audio, camera, and HUD) without changing combat rules.
+Milestone 1 is a playable 1v1 / 2v2 dogfight for gameplay evaluation. Milestone 1.5 adds presentation (Western Front map, top-down aircraft art, audio, camera, and HUD) without changing combat rules. Milestone 2 (a September 1917 reconnaissance escort vertical slice) is in progress — see [Project status](#project-status).
 
 ## Requirements
 
@@ -35,13 +35,25 @@ After implementation work, run **tests, typecheck, lint, and the web build**, an
 
 1. Choose **1v1** (Camel vs Albatros) or **2v2**, and an AI difficulty **1 Easy** through **5 Ace**.
 2. Inspect the board. Callsigns are **C1/C2** (Camels, south) and **A1/A2** (Albatros, north).
-3. Tap a Camel, then tap a maneuver **around the aircraft** (radial menu). Do not tap a destination hex.
-4. When every living Camel has an order, tap **EXECUTE**.
-5. Aircraft move together. Forward guns may fire after each synchronized step. Then the next planning phase begins.
+3. The first Camel is already selected with its maneuver ring open. Tap a maneuver **around the aircraft** (radial menu). Do not tap a destination hex.
+4. A Camel queues several maneuvers per turn (shown as `0/3`). After each pick the ring stays open and moves to the **end of the planned path**, so the next slot is one tap away. When the queue is full, the next unordered Camel is selected automatically. **UNDO** removes the last queued maneuver.
+5. When every living Camel has its orders, tap **EXECUTE**.
+6. Aircraft fly together in one continuous motion. Forward guns may fire after each synchronized step. Then the next planning phase begins with the ring open again.
 
 A gold ring is the selected Camel. A quieter green ring plus **✓** means that Camel already has an order. EXECUTE stays disabled until all surviving Camels are ordered.
 
-At FIT the whole 28×16 board is visible and pan is locked. Zoom in (MENU **+**, pinch, or wheel) to pan; pan stops at the hex rim, with the south edge cleared of the planning dock. **INFO** and **MENU** collapse like briefing cards. Play is tap-first: no hover, right-click, or keyboard required.
+**Camera.** By default an action camera frames all living aircraft, zooming in as they close and following them smoothly during EXECUTE. Zooming or panning yourself (MENU **+ / −**, pinch, wheel, drag) takes manual control; **FIT** hands it back to the action camera. Pan stops at the hex rim, with the south edge cleared of the planning dock. **INFO** and **MENU** collapse like briefing cards.
+
+**Sound.** Audio starts when you pick a battle. MENU **SOUND ON/OFF** toggles it (remembered between sessions).
+
+Play is tap-first: no hover, right-click, or keyboard required. Optional desktop shortcuts:
+
+| Key | Action |
+| --- | --- |
+| `Enter` / `Space` | EXECUTE |
+| `Backspace` / `Z` | UNDO last maneuver |
+| `M` | Sound on / off |
+| `F` | Return camera to the automatic action view |
 
 Full playtest notes and checklist: [`docs/playtesting.md`](docs/playtesting.md).
 
@@ -93,7 +105,11 @@ See [`docs/architecture.md`](docs/architecture.md) and [`docs/PROJECT_RULES.md`]
 
 The board is a muted Western Front map: tiled grass/dirt, winding trench belts, no-man's-land with a Loos–Hulluch aerial wash, craters, wire, villages, and supply roads. Terrain is cosmetic. Camels spawn south of the front facing north; Albatros spawn north facing south.
 
-Aircraft use cropped Wikimedia plan-views (`camel-top.png`, `albatros-top.png`); wrecks fall back to vector silhouettes. Higher altitude draws **smaller**. Combat playback includes tracers, shot-quality callouts, hit flash, and engine-driven smoke.
+Aircraft use cropped Wikimedia plan-views (`camel-top.png`, `albatros-top.png`); wrecks fall back to vector silhouettes. Higher altitude draws **smaller**, and parked aircraft bob gently so they read as airborne. Drifting cloud shadows and a soft lens vignette add depth to the map.
+
+Combat playback (`apps/web/src/combat-effects.ts`) uses short-lived, self-animating effects: flickering muzzle flash, glowing tracer rounds that fly from shooter to target, sparks and spinning debris on hits, a fireball and shock ring on destruction, plus shot-quality callouts and engine-driven smoke.
+
+Audio (`apps/web/src/audio.ts`) runs on a single Web Audio graph (master bus → compressor, with a small reverb send). Licensed samples are decoded once into buffers: the machine gun plays one of 17 measured burst windows with stereo pan by screen position, and the engine is a seamless loop whose pitch rises during EXECUTE and misfires when damaged. Hits, structural damage, explosions, UI clicks, wind, and distant artillery are synthesized. Synth fallbacks cover everything if a sample fails to load.
 
 Visual direction: [`docs/visual-direction.md`](docs/visual-direction.md).  
 Asset sources and licenses: [`docs/assets-and-licenses.md`](docs/assets-and-licenses.md).
@@ -127,4 +143,22 @@ Milestone definition: [`docs/milestone-1.md`](docs/milestone-1.md).
 | [`docs/visual-direction.md`](docs/visual-direction.md) | Map, aircraft, altitude cues, VFX, camera |
 | [`docs/assets-and-licenses.md`](docs/assets-and-licenses.md) | Third-party files and attribution |
 | [`docs/milestone-1.md`](docs/milestone-1.md) | Milestone 1 in / out |
-| [`AGENTS.md`](AGENTS.md) | Short agent-facing summary |
+| [`docs/vertical-slice.md`](docs/vertical-slice.md) | Milestone 2 checkpoints and status |
+| [`docs/mission-system.md`](docs/mission-system.md) | Mission framework and objectives |
+| [`docs/battlefield-territory.md`](docs/battlefield-territory.md) | Operational board, territory regions |
+| [`AGENTS.md`](AGENTS.md) | Short agent-facing summary (hard rules) |
+| [`CLAUDE.md`](CLAUDE.md) | Claude Code entry point (imports the agent rules) |
+
+## Project status
+
+- **Milestone 1 / 1.5** (tactical dogfight + presentation): playable. This is the baseline and its tests must keep passing.
+- **Milestone 2 vertical slice** (RFC Camels escorting an R.E.8, September 1917): checkpoints 1–4 done in `game-core` (missions, territory, R.E.8 + rear gunner, photography). Checkpoint 5 (R.E.8 autopilot) is next. Up-to-date table: [`docs/vertical-slice.md`](docs/vertical-slice.md).
+
+## Development with Claude Code
+
+Development continues with [Claude Code](https://claude.com/claude-code) (the project was started in Cursor; the old `.cursor/rules/` files are kept and imported by `CLAUDE.md`, so the same rules still apply).
+
+- **Rules:** `CLAUDE.md` loads [`AGENTS.md`](AGENTS.md) (hard architecture rules) and the engineering/gameplay/architecture rules. Full product rules: [`docs/PROJECT_RULES.md`](docs/PROJECT_RULES.md).
+- **Definition of done** for every task: `pnpm test`, `pnpm typecheck`, `pnpm lint`, `pnpm build` all pass; docs updated where behaviour changed; no scope creep beyond the task.
+- **Preview:** `.claude/launch.json` defines a `web` dev server on port **5180** (so it does not clash with a `pnpm dev` already running on 5173). Claude Code's browser preview uses it to play-test changes.
+- **Good task size:** one vertical-slice checkpoint, or one focused feel/visual/audio pass, per session. Point Claude at the relevant doc (e.g. "do checkpoint 5 from `docs/vertical-slice.md`").

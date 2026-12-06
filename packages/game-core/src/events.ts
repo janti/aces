@@ -11,6 +11,10 @@ export interface FireEvent {
   quality: ShotQuality;
   range: number;
   stepIndex: number;
+  /** Data-driven mount id (e.g. forward-fixed, rear-lewis). */
+  weaponMountId: string;
+  /** Which defensive sector produced the shot. */
+  arc: "forward" | "rear";
 }
 
 export interface HitEvent {

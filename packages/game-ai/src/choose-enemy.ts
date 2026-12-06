@@ -1,11 +1,14 @@
 import {
   availableManeuvers,
   calculateManeuverPath,
+  calculateManeuverQueuePath,
   createRng,
+  getManeuver,
   livingAircraft,
   type AircraftOrder,
   type AircraftState,
   type BattleState,
+  type ManeuverPose,
   type SeededRng,
   type Side,
 } from "@aces/game-core";
@@ -15,6 +18,8 @@ import { AI_TUNING, type AiTuning } from "./tuning";
 
 export interface AiAircraftDebug {
   aircraftId: string;
+  chosenManeuverIds: readonly string[];
+  /** First queued maneuver (debug/compat). */
   chosenManeuverId: string;
   primaryTargetId?: string;
   candidates: ScoredManeuver[];
@@ -29,6 +34,7 @@ export interface AiTurnPlan {
  * Legal-maneuver heuristic. Scores each candidate with game-core paths,
  * firing, and resulting-state evaluation. Picks among near-best scores
  * with a seeded RNG so close alternatives vary without nondeterminism.
+ * Builds a full maneuversPerTurn queue greedily (best 1st → pose → best 2nd …).
  */
 export function chooseEnemyOrders(
   state: BattleState,
@@ -54,7 +60,7 @@ export function planEnemyTurn(
     if (decision === undefined) {
       continue;
     }
-    orders.push({ aircraftId: aircraft.id, maneuverId: decision.chosenManeuverId });
+    orders.push({ aircraftId: aircraft.id, maneuverIds: decision.chosenManeuverIds });
     debug.push(decision);
     if (decision.primaryTargetId !== undefined) {
       claimedTargetIds.add(decision.primaryTargetId);
@@ -75,11 +81,12 @@ export function formatAiDebug(plan: AiTurnPlan): string {
     const ranked = [...entry.candidates].sort(
       (a, b) => b.score - a.score || a.maneuverId.localeCompare(b.maneuverId),
     );
-    const header = `AI ${entry.aircraftId} → ${entry.chosenManeuverId}${
+    const queue = entry.chosenManeuverIds.join(" → ");
+    const header = `AI ${entry.aircraftId} → ${queue}${
       entry.primaryTargetId === undefined ? "" : ` vs ${entry.primaryTargetId}`
     }`;
     const lines = ranked.map((candidate) => {
-      const mark = candidate.maneuverId === entry.chosenManeuverId ? "*" : " ";
+      const mark = entry.chosenManeuverIds.includes(candidate.maneuverId) ? "*" : " ";
       return `${mark}${candidate.maneuverId.padEnd(16)} ${String(candidate.score).padStart(4)}  ${formatBreakdown(candidate)}`;
     });
     return [header, ...lines].join("\n");
@@ -99,25 +106,82 @@ function chooseForAircraft(
   if (aircraftType === undefined) {
     return undefined;
   }
-  const legal = availableManeuvers(aircraft, aircraftType.agility, aircraftType.maneuverIds);
-  const candidates: ScoredManeuver[] = [];
-  for (const maneuver of legal) {
-    const path = calculateManeuverPath(aircraft, maneuver, aircraftType.agility);
-    if (path === undefined) {
-      continue;
+  const slots = Math.max(1, aircraftType.maneuversPerTurn);
+  const queue: string[] = [];
+  let pose: ManeuverPose = {
+    hex: { ...aircraft.hex },
+    heading: aircraft.heading,
+    altitude: aircraft.altitude,
+    energy: aircraft.energy,
+    damage: aircraft.damage,
+    destroyed: aircraft.destroyed,
+  };
+  const firstSlotCandidates: ScoredManeuver[] = [];
+  let primaryTargetId: string | undefined;
+
+  for (let slot = 0; slot < slots; slot += 1) {
+    const legal = availableManeuvers(pose, aircraftType.agility, aircraftType.maneuverIds);
+    const candidates: ScoredManeuver[] = [];
+    for (const maneuver of legal) {
+      const path = calculateManeuverPath(pose, maneuver, aircraftType.agility);
+      if (path === undefined) {
+        continue;
+      }
+      const virtual: AircraftState = {
+        ...aircraft,
+        hex: { ...pose.hex },
+        heading: pose.heading,
+        altitude: pose.altitude,
+        energy: pose.energy,
+      };
+      const scored = scoreManeuverPath(state, virtual, path, foes, tuning, claimedTargetIds);
+      candidates.push({ ...scored, maneuverName: maneuver.name });
     }
-    const scored = scoreManeuverPath(state, aircraft, path, foes, tuning, claimedTargetIds);
-    candidates.push({ ...scored, maneuverName: maneuver.name });
+    if (candidates.length === 0) {
+      return undefined;
+    }
+    if (slot === 0) {
+      firstSlotCandidates.push(...candidates);
+    }
+    const chosen = pickAmongBest(candidates, rng, tuning.scoreTolerance);
+    queue.push(chosen.maneuverId);
+    if (slot === 0) {
+      primaryTargetId = chosen.primaryTargetId;
+    }
+    const definition = getManeuver(chosen.maneuverId);
+    if (definition === undefined) {
+      return undefined;
+    }
+    const segment = calculateManeuverPath(pose, definition, aircraftType.agility);
+    if (segment === undefined) {
+      return undefined;
+    }
+    pose = {
+      hex: { ...segment.final.hex },
+      heading: segment.final.heading,
+      altitude: segment.final.altitude,
+      energy: segment.final.energy,
+      damage: aircraft.damage,
+      destroyed: aircraft.destroyed,
+    };
   }
-  if (candidates.length === 0) {
+
+  const chained = calculateManeuverQueuePath(
+    aircraft,
+    queue,
+    aircraftType.agility,
+    aircraftType.maneuverIds,
+  );
+  if (chained === undefined) {
     return undefined;
   }
-  const chosen = pickAmongBest(candidates, rng, tuning.scoreTolerance);
+
   return {
     aircraftId: aircraft.id,
-    chosenManeuverId: chosen.maneuverId,
-    ...(chosen.primaryTargetId === undefined ? {} : { primaryTargetId: chosen.primaryTargetId }),
-    candidates,
+    chosenManeuverIds: queue,
+    chosenManeuverId: queue[0]!,
+    ...(primaryTargetId === undefined ? {} : { primaryTargetId }),
+    candidates: firstSlotCandidates,
   };
 }
 

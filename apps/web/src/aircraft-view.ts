@@ -11,6 +11,9 @@ import { HEX_SIZE } from "./config";
 import { hexToPixel } from "./hex-layout";
 import { COLORS, PRESENTATION, prefersReducedMotion } from "./presentation-tuning";
 
+/** Mirrors Phaser.TintModes without importing Phaser at runtime (keeps unit tests headless). */
+const TintModes = { MULTIPLY: 0, FILL: 1 } as const;
+
 export interface AircraftView {
   container: GameObjects.Container;
   shadow: GameObjects.Graphics;
@@ -182,7 +185,7 @@ export function paintAircraftView(
     view.portrait.setVisible(usePortrait);
     if (usePortrait) {
       view.art.clear();
-      const stain = (aircraft.damage?.wings ?? 0) >= 2 ? 0xc4b49a : 0xffffff;
+      const stain = (aircraft.damage?.wings ?? 0) >= 2 ? 0xc4b49a : PRESENTATION.portraitTint;
       view.portrait.setTint(stain);
     }
   }
@@ -216,12 +219,42 @@ export function flashAircraftHit(scene: Scene, view: AircraftView): void {
     return;
   }
   scene.tweens.killTweensOf(view.sprite);
-  view.sprite.setAlpha(0.58);
+  // Always restore from the canonical transform: capturing scale mid-tween made
+  // repeated hits grow the plane, and a yoyo alpha tween left it stuck at 40 %.
+  const restore = (): void => {
+    view.sprite.setAlpha(1);
+    view.sprite.setPosition(0, 0);
+    applySpriteTransform(view, view.heading, view.visualScale, view.bank);
+    view.portrait?.setTintMode(TintModes.MULTIPLY);
+    if (view.portrait !== undefined && view.portrait.visible) {
+      view.portrait.setTint(PRESENTATION.portraitTint);
+    }
+  };
+  restore();
+  const baseScaleX = view.sprite.scaleX;
+  const baseScaleY = view.sprite.scaleY;
+  if (view.portrait !== undefined && view.portrait.visible) {
+    view.portrait.setTint(0xfff6d8).setTintMode(TintModes.FILL);
+    scene.time.delayedCall(70, () => {
+      view.portrait?.setTint(PRESENTATION.portraitTint).setTintMode(TintModes.MULTIPLY);
+    });
+  }
   scene.tweens.add({
     targets: view.sprite,
-    alpha: 1,
-    duration: 170,
-    ease: "Sine.easeOut",
+    scaleX: baseScaleX * 1.14,
+    scaleY: baseScaleY * 1.14,
+    duration: 70,
+    yoyo: true,
+    ease: "Quad.easeOut",
+  });
+  scene.tweens.add({
+    targets: view.sprite,
+    x: { from: -4, to: 4 },
+    duration: 45,
+    yoyo: true,
+    repeat: 2,
+    ease: "Sine.easeInOut",
+    onComplete: restore,
   });
 }
 

@@ -59,7 +59,7 @@ describe("resolveShot", () => {
         stepIndex: 0,
       },
     ]);
-    expect(aircraft.damage).toEqual({ engine: 0, wings: 0, controls: 0, pilot: 0 });
+    expect(aircraft.damage).toEqual({ engine: 0, wings: 0, controls: 0, pilot: 0, observer: 0 });
     expect(aircraft.destroyed).toBe(false);
   });
 
@@ -77,7 +77,7 @@ describe("resolveShot", () => {
       aircraftId: "albatros-1",
       component: "engine",
       amount: 1,
-      total: { engine: 1, wings: 0, controls: 0, pilot: 0 },
+      total: { engine: 1, wings: 0, controls: 0, pilot: 0, observer: 0 },
     });
     expect(aircraft.damage.engine).toBe(1);
   });

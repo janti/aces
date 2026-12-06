@@ -164,3 +164,51 @@ export function zoomAt(current: number, factor: number, minZoom: number = CAMERA
 export function lerp(from: number, to: number, t: number): number {
   return from + (to - from) * t;
 }
+
+export interface ActionFrame {
+  zoom: number;
+  x: number;
+  y: number;
+}
+
+/**
+ * Zoom and view center that keep every point of interest on screen with `paddingPx`
+ * of breathing room (enough for the maneuver ring), never wider than the overview fit
+ * and never closer than `maxCloseUp` × overview.
+ */
+export function actionFrame(
+  points: readonly { x: number; y: number }[],
+  viewWidth: number,
+  viewHeight: number,
+  insets: { left: number; right: number; top: number; bottom: number },
+  overviewZoom: number,
+  paddingPx = 96,
+  maxCloseUp = 2.4,
+): ActionFrame | undefined {
+  if (points.length === 0) {
+    return undefined;
+  }
+  let minX = Infinity;
+  let maxX = -Infinity;
+  let minY = Infinity;
+  let maxY = -Infinity;
+  for (const point of points) {
+    minX = Math.min(minX, point.x);
+    maxX = Math.max(maxX, point.x);
+    minY = Math.min(minY, point.y);
+    maxY = Math.max(maxY, point.y);
+  }
+  const usableWidth = Math.max(1, viewWidth - insets.left - insets.right - paddingPx * 2);
+  const usableHeight = Math.max(1, viewHeight - insets.top - insets.bottom - paddingPx * 2);
+  const spanX = Math.max(1, maxX - minX);
+  const spanY = Math.max(1, maxY - minY);
+  const fit = Math.min(usableWidth / spanX, usableHeight / spanY);
+  const ceiling = Math.min(CAMERA_TUNING.maxZoom, overviewZoom * maxCloseUp);
+  const zoom = Math.max(overviewZoom, Math.min(ceiling, fit));
+  const safeZoom = Math.max(zoom, 0.01);
+  return {
+    zoom,
+    x: (minX + maxX) / 2 - (insets.left - insets.right) / (2 * safeZoom),
+    y: (minY + maxY) / 2 - (insets.top - insets.bottom) / (2 * safeZoom),
+  };
+}

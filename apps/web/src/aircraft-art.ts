@@ -3,7 +3,7 @@ import type { GameObjects } from "phaser";
 import { headingAngle } from "./aircraft-marker";
 import { COLORS } from "./presentation-tuning";
 
-export type AircraftArtId = "camel" | "albatros" | "generic";
+export type AircraftArtId = "camel" | "albatros" | "re8" | "generic";
 
 export function artIdForType(typeId: string): AircraftArtId {
   if (typeId === "sopwith-camel") {
@@ -11,6 +11,9 @@ export function artIdForType(typeId: string): AircraftArtId {
   }
   if (typeId === "albatros-dv") {
     return "albatros";
+  }
+  if (typeId === "re8") {
+    return "re8";
   }
   return "generic";
 }
@@ -68,8 +71,29 @@ export function paintAircraftArt(
     paintAlbatros(graphics, options.wingDamage ?? 0);
     return;
   }
+  if (artId === "re8") {
+    paintRe8(graphics, options.wingDamage ?? 0);
+    return;
+  }
   paintCamel(graphics, options.wingDamage ?? 0);
 }
+
+const RE8 = {
+  fuselage: 0xb9a878,
+  fuselageShade: 0x9a8a60,
+  wing: 0xa89058,
+  wingLower: 0x8a7448,
+  strut: 0x3a3224,
+  tail: 0xc4b490,
+  cockpit: 0x2a2418,
+  spinner: 0x8a7a58,
+  outline: 0x3d3424,
+  ring: 0x5a5040,
+  lewis: 0x2c2820,
+  roundelBlue: 0x1e3a7a,
+  roundelWhite: 0xf2f0e8,
+  roundelRed: 0xb42828,
+};
 
 function paintCamel(graphics: GameObjects.Graphics, wingDamage: number): void {
   const span = 30 - wingDamage * 3;
@@ -103,6 +127,29 @@ function paintAlbatros(graphics: GameObjects.Graphics, wingDamage: number): void
   paintCockpit(graphics, -1, ALBATROS.cockpit);
   paintSpinner(graphics, 19, 3.8, ALBATROS.spinner, ALBATROS.outline);
   paintRudder(graphics, -24, ALBATROS.tail, ALBATROS.crossBlack);
+}
+
+/** Longer two-seater: pilot + observer cockpits and a Scarff-ring Lewis aft. */
+function paintRe8(graphics: GameObjects.Graphics, wingDamage: number): void {
+  const span = 34 - wingDamage * 3;
+  graphics.lineStyle(1.2, RE8.outline, 0.9);
+
+  paintWing(graphics, span * 0.88, 7.2, 4, RE8.wingLower);
+  paintTailplane(graphics, -26, 14, 6.2, RE8.tail);
+  graphics.lineStyle(1.2, RE8.outline, 0.9);
+  paintFuselage(graphics, -27, 20, 4.6, RE8.fuselage, RE8.fuselageShade, false);
+  paintWing(graphics, span, 9.2, 7, RE8.wing);
+  paintRoundel(graphics, 7, -span * 0.58, 4.2);
+  paintRoundel(graphics, 7, span * 0.58, 4.2);
+  paintStruts(graphics, 3, 9, span * 0.4, RE8.strut);
+  paintCockpit(graphics, 4, RE8.cockpit);
+  paintCockpit(graphics, -6, RE8.cockpit);
+  graphics.lineStyle(1.4, RE8.ring, 0.95);
+  graphics.strokeCircle(-6, 0, 5.2);
+  graphics.fillStyle(RE8.lewis, 0.95);
+  graphics.fillRect(-11, -1.1, 7, 2.2);
+  paintSpinner(graphics, 20, 3.2, RE8.spinner, RE8.outline);
+  paintRudder(graphics, -28, RE8.tail, RE8.roundelRed);
 }
 
 function paintWing(

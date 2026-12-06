@@ -11,6 +11,7 @@ import {
 import {
   aircraftAt,
   calculateManeuverPath,
+  calculateManeuverQueuePath,
   createRng,
   evaluateFiringOpportunities,
   evaluateBattle,
@@ -20,10 +21,12 @@ import {
   hasCompleteOrders,
   hexEquals,
   isOnBattleBoard,
+  isOrderComplete,
   livingAircraft,
   getManeuver,
   oddQOffsetToAxial,
   orderFor,
+  orderManeuverCount,
   resolveTurn,
   type AircraftOrder,
   type AircraftState,
@@ -36,7 +39,7 @@ import {
 } from "@aces/game-core";
 import { getAircraftCapabilities, getAircraftType } from "@aces/game-data";
 import { Input, Scene } from "phaser";
-import type { GameObjects } from "phaser";
+import type { GameObjects, Tweens } from "phaser";
 import {
   applyShadowForAltitude,
   applySpriteTransform,
@@ -55,9 +58,11 @@ import {
   interpolateSpriteScale,
   spriteScaleForAltitude,
 } from "../altitude-presentation";
-import { AudioManager } from "../audio";
+import { AudioManager, panForWorldX } from "../audio";
+import { CloudShadows } from "../cloud-shadows";
 import { drawBattlefield, NML_OVERLAY_TEXTURE, paintNoMansLandOverlay } from "../battlefield";
 import {
+  actionFrame,
   CAMERA_TUNING,
   cameraLookAt,
   canPan,
@@ -65,7 +70,6 @@ import {
   clampZoom,
   fitZoom,
   isPanGesture,
-  lerp,
   scrollForViewCenter,
   viewCenterFromScroll,
   zoomAt,
@@ -96,7 +100,15 @@ import {
   visualTerrainBounds,
   type PixelBounds,
 } from "../hex-layout";
-import { renderDockOrder, renderDockPrimary, renderFiringCopy, renderManeuverPreviewCopy, renderSelectedStats } from "../hud-copy";
+import {
+  formatManeuverQueueSlots,
+  renderDockOrder,
+  renderDockPrimary,
+  renderFiringCopy,
+  renderQueuePreviewCopy,
+  renderSelectedStats,
+} from "../hud-copy";
+import { MotionTrail } from "../motion-trail";
 import { applyChromeCollapsed, applyHudCollapsed, applyLayoutMode, cameraFitStrategy, cameraInsets, readChromeCollapsed, readHudCollapsed } from "../layout";
 import { maneuverFromSwipe } from "../maneuver-gestures";
 import { listManeuverOptions, maneuverSlot, type ManeuverOption } from "../maneuver-options";
@@ -122,12 +134,13 @@ export class BattleScene extends Scene {
   private battle: BattleState = createEmptyBoard();
   private playerOrders: AircraftOrder[] = [];
   private executing = false;
-  private readonly boardHexes: Hex[] = createRectangularBoard(BOARD_COLUMNS, BOARD_ROWS);
-  private readonly bounds: PixelBounds = boardPixelBounds(this.boardHexes, HEX_SIZE);
+  private boardHexes: Hex[] = createRectangularBoard(BOARD_COLUMNS, BOARD_ROWS);
+  private bounds: PixelBounds = boardPixelBounds(this.boardHexes, HEX_SIZE);
   private readonly aircraftViews = new Map<string, AircraftView>();
   private selectedHex: Hex | undefined;
   private selectedAircraftId: string | undefined;
-  private selectedManeuverId: string | undefined;
+  /** Radial chips only while explicitly open for the selected player aircraft. */
+  private maneuverPickerOpen = false;
   private terrain!: GameObjects.Graphics;
   private grassLayer: GameObjects.TileSprite | undefined;
   private dirtLayer: GameObjects.TileSprite | undefined;
@@ -137,8 +150,11 @@ export class BattleScene extends Scene {
   private firingArcLayer!: GameObjects.Graphics;
   private tracerLayer!: GameObjects.Graphics;
   private ghostLayer!: GameObjects.Graphics;
+  private trailLayer!: GameObjects.Graphics;
+  private motionTrail: MotionTrail | undefined;
   private aircraftHighlight!: GameObjects.Graphics;
   private combatEffects: CombatEffects | undefined;
+  private cloudShadows: CloudShadows | undefined;
   private smoke: SmokeSystem | undefined;
   private readonly audio = new AudioManager();
   private debugBattle: DebugBattleKind | undefined;
@@ -155,6 +171,7 @@ export class BattleScene extends Scene {
   private lastSelectorKey = "";
   private dockPrimaryEl: HTMLElement | null = null;
   private dockOrderEl: HTMLElement | null = null;
+  private undoOrderBtn: HTMLButtonElement | null = null;
   private executeBtn: HTMLButtonElement | null = null;
   private resetBtn: HTMLButtonElement | null = null;
   private changeBattleBtn: HTMLButtonElement | null = null;
@@ -162,6 +179,7 @@ export class BattleScene extends Scene {
   private debugOverlay: DebugOverlayHandles | undefined;
   private hexLabels: GameObjects.Text[] = [];
   private cameraUserAdjusted = false;
+  private cameraTween: Tweens.Tween | undefined;
   private panStart:
     | { x: number; y: number; scrollX: number; scrollY: number }
     | undefined;
@@ -194,10 +212,13 @@ export class BattleScene extends Scene {
     this.firingArcLayer = this.add.graphics().setDepth(1);
     this.hexHighlight = this.add.graphics().setDepth(1.5);
     this.ghostLayer = this.add.graphics().setDepth(6);
+    this.trailLayer = this.add.graphics().setDepth(5.5);
+    this.motionTrail = new MotionTrail(this.trailLayer);
     this.tracerLayer = this.add.graphics().setDepth(8);
     this.aircraftHighlight = this.add.graphics().setDepth(4);
     this.combatEffects = new CombatEffects(this, this.tracerLayer);
     this.smoke = new SmokeSystem(this);
+    this.cloudShadows = new CloudShadows(this);
     this.readout = document.getElementById("selection-readout");
     this.turnReadout = document.getElementById("turn-readout");
     this.phaseChip = document.getElementById("phase-chip");
@@ -210,6 +231,8 @@ export class BattleScene extends Scene {
     this.maneuverSelectorEl = document.getElementById("maneuver-selector");
     this.dockPrimaryEl = document.getElementById("dock-primary");
     this.dockOrderEl = document.getElementById("dock-order");
+    const undoEl = document.getElementById("undo-order-btn");
+    this.undoOrderBtn = undoEl instanceof HTMLButtonElement ? undoEl : null;
     const executeEl = document.getElementById("execute-btn");
     this.executeBtn = executeEl instanceof HTMLButtonElement ? executeEl : null;
     const resetEl = document.getElementById("reset-btn");
@@ -231,9 +254,18 @@ export class BattleScene extends Scene {
       this.refreshDebugPresentation();
     });
     this.bindCameraButtons();
+    this.bindSoundButton();
+    this.bindKeyboard();
     this.bindDebugDemos();
     this.refreshDebugPresentation();
 
+    if (this.undoOrderBtn !== null) {
+      this.undoOrderBtn.onclick = (event) => {
+        event.stopPropagation();
+        void this.unlockAudio();
+        this.undoLastManeuver();
+      };
+    }
     if (this.executeBtn !== null) {
       this.executeBtn.onclick = (event) => {
         event.stopPropagation();
@@ -299,11 +331,15 @@ export class BattleScene extends Scene {
       );
     });
 
-    this.scale.on("resize", this.fitCamera, this);
+    this.scale.on("resize", () => {
+      this.fitCamera();
+    });
     this.bootDebugQuery();
   }
 
-  public override update(_time: number, delta: number): void {
+  public override update(time: number, delta: number): void {
+    this.cloudShadows?.update(delta);
+    this.bobAircraft(time);
     this.smoke?.update(
       delta,
       this.aircraftViews,
@@ -316,6 +352,24 @@ export class BattleScene extends Scene {
       this.updateDebugMeta();
     }
     this.syncManeuverSelector();
+  }
+
+  /** Gentle lift-and-sway so parked aircraft read as airborne, not as counters. */
+  private bobAircraft(time: number): void {
+    if (prefersReducedMotion()) {
+      return;
+    }
+    let index = 0;
+    for (const [id, view] of this.aircraftViews) {
+      index += 1;
+      const aircraft = getAircraft(this.battle, id);
+      if (view.destroying || aircraft === undefined || aircraft.destroyed || aircraft.disengaged) {
+        continue;
+      }
+      const phase = index * 1.7;
+      view.sprite.y = Math.sin(time * 0.0019 + phase) * 1.6;
+      view.shadow.setScale(1 + Math.sin(time * 0.0019 + phase) * 0.035);
+    }
   }
 
   private onPointerDown(pointer: Input.Pointer): void {
@@ -476,9 +530,75 @@ export class BattleScene extends Scene {
       zoomFit.onclick = (event) => {
         event.stopPropagation();
         this.cameraUserAdjusted = false;
-        this.fitCamera();
+        this.fitCamera(true);
       };
     }
+  }
+
+  private bindSoundButton(): void {
+    const button = document.getElementById("sound-btn");
+    if (!(button instanceof HTMLButtonElement)) {
+      return;
+    }
+    const sync = (): void => {
+      const on = !this.audio.isMuted;
+      button.textContent = on ? "SOUND ON" : "SOUND OFF";
+      button.setAttribute("aria-pressed", on ? "true" : "false");
+    };
+    sync();
+    button.onclick = (event) => {
+      event.stopPropagation();
+      this.audio.setMuted(!this.audio.isMuted);
+      void this.unlockAudio();
+      sync();
+    };
+    this.syncSoundButton = sync;
+  }
+
+  private syncSoundButton: () => void = () => undefined;
+
+  /** Desktop shortcuts: Enter/Space execute, Backspace/Z undo, M mute, F refit camera. */
+  private bindKeyboard(): void {
+    const onKey = (event: KeyboardEvent): void => {
+      if (event.repeat || event.ctrlKey || event.metaKey || event.altKey) {
+        return;
+      }
+      const target = event.target;
+      if (
+        target instanceof HTMLInputElement ||
+        target instanceof HTMLTextAreaElement ||
+        target instanceof HTMLSelectElement
+      ) {
+        return;
+      }
+      if (document.body.classList.contains("picking-scenario")) {
+        return;
+      }
+      const key = event.key.toLowerCase();
+      if (key === "enter" || key === " ") {
+        if (target instanceof HTMLButtonElement) {
+          return;
+        }
+        event.preventDefault();
+        void this.unlockAudio();
+        void this.executeTurn();
+      } else if (key === "backspace" || key === "z") {
+        event.preventDefault();
+        void this.unlockAudio();
+        this.undoLastManeuver();
+      } else if (key === "m") {
+        this.audio.setMuted(!this.audio.isMuted);
+        void this.unlockAudio();
+        this.syncSoundButton();
+      } else if (key === "f") {
+        this.cameraUserAdjusted = false;
+        this.fitCamera(true);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    this.events.once("shutdown", () => {
+      window.removeEventListener("keydown", onKey);
+    });
   }
 
   private refreshDebugPresentation(): void {
@@ -590,6 +710,8 @@ export class BattleScene extends Scene {
     this.suppressBoardSelect = true;
     document.body.classList.remove("picking-scenario");
     this.loadBattle();
+    // The scenario tap is a user gesture: start audio right away instead of on the first board tap.
+    void this.unlockAudio();
   }
 
   private resetBattle(): void {
@@ -624,11 +746,16 @@ export class BattleScene extends Scene {
         : this.debugBattle === "combat"
           ? createCombatFeelDemoBattle(nextBattleSeed())
           : createPrototypeBattle(this.scenario, nextBattleSeed());
+    this.syncBoardGeometry();
     this.playerOrders = [];
+    this.maneuverPickerOpen = false;
     this.selectPlayerAircraft();
 
     this.createAircraftViews();
     this.drawTerrain();
+    this.cloudShadows?.rebuild(visualTerrainBounds(this.bounds), this.battle.seed);
+    this.cameraUserAdjusted = false;
+    this.fitCamera(true);
     this.drawHexHighlight();
     this.drawFiringArc();
     this.drawAircraftHighlight();
@@ -642,7 +769,8 @@ export class BattleScene extends Scene {
       this.battle.aircraft.find((aircraft) => aircraft.side === PLAYER_SIDE);
     this.selectedAircraftId = player?.id;
     this.selectedHex = player === undefined ? undefined : { q: player.hex.q, r: player.hex.r };
-    this.selectedManeuverId = undefined;
+    const selected = this.selectedAircraft();
+    this.maneuverPickerOpen = selected !== undefined && this.canOpenManeuverPicker(selected);
   }
 
   private matchFinished(): boolean {
@@ -661,15 +789,46 @@ export class BattleScene extends Scene {
       return;
     }
 
-    this.selectedAircraftId = nearby?.id ?? aircraftAt(this.battle, tapped)?.id;
+    const hitId = nearby?.id ?? aircraftAt(this.battle, tapped)?.id;
+
+    if (hitId !== undefined && hitId === this.selectedAircraftId) {
+      const selected = this.selectedAircraft();
+      if (selected !== undefined && this.canOpenManeuverPicker(selected)) {
+        this.maneuverPickerOpen = true;
+      }
+      this.drawHexHighlight();
+      this.drawFiringArc();
+      this.drawAircraftHighlight();
+      this.drawGhost();
+      this.updateHud();
+      return;
+    }
+
+    this.selectedAircraftId = hitId;
     const selected = this.selectedAircraft();
     this.selectedHex = selected === undefined ? tapped : { q: selected.hex.q, r: selected.hex.r };
-    this.selectedManeuverId = orderFor(this.playerOrders, this.selectedAircraftId ?? "")?.maneuverId;
+    this.maneuverPickerOpen = selected !== undefined && this.canOpenManeuverPicker(selected);
     this.drawHexHighlight();
     this.drawFiringArc();
     this.drawAircraftHighlight();
     this.drawGhost();
     this.updateHud();
+  }
+
+  private canOpenManeuverPicker(aircraft: AircraftState): boolean {
+    return (
+      !this.executing &&
+      !this.matchFinished() &&
+      aircraft.side === PLAYER_SIDE &&
+      !aircraft.destroyed &&
+      !aircraft.disengaged &&
+      !isOrderComplete(orderFor(this.playerOrders, aircraft.id), this.maneuversPerTurnFor(aircraft))
+    );
+  }
+
+  private syncBoardGeometry(): void {
+    this.boardHexes = createRectangularBoard(this.battle.columns, this.battle.rows);
+    this.bounds = boardPixelBounds(this.boardHexes, HEX_SIZE);
   }
 
   private drawTerrain(): void {
@@ -685,6 +844,7 @@ export class BattleScene extends Scene {
         terrain: this.debugFlags.terrain,
       },
       this.textures.exists("tex-grass"),
+      { columns: this.battle.columns, rows: this.battle.rows },
     );
   }
 
@@ -694,7 +854,7 @@ export class BattleScene extends Scene {
     const height = visual.maxY - visual.minY;
     const cx = (visual.minX + visual.maxX) / 2;
     const cy = (visual.minY + visual.maxY) / 2;
-    const front = frontLineRows(BOARD_ROWS);
+    const front = frontLineRows(this.battle.rows);
     const northY = hexToPixel(oddQOffsetToAxial(0, front.northTrench), HEX_SIZE).y;
     const southY = hexToPixel(oddQOffsetToAxial(0, front.southTrench), HEX_SIZE).y;
     if (this.textures.exists("tex-dirt")) {
@@ -839,17 +999,22 @@ export class BattleScene extends Scene {
         this.debugFlags.altitude ||
         this.debugFlags.energy;
       const order = orderFor(this.playerOrders, aircraft.id);
+      const slots = this.maneuversPerTurnFor(aircraft);
+      const complete = isOrderComplete(order, slots);
+      const lastId = order?.maneuverIds[order.maneuverIds.length - 1];
       paintAircraftView(
         view,
         aircraft,
         aircraftCallsign(aircraft, this.battle.aircraft),
         {
           selected: aircraft.id === this.selectedAircraftId && !this.executing,
-          ordered:
-            aircraft.side === PLAYER_SIDE &&
-            order !== undefined &&
-            !this.executing,
-          orderIcon: order === undefined ? undefined : maneuverSlot(order.maneuverId).icon,
+          ordered: aircraft.side === PLAYER_SIDE && complete && !this.executing,
+          orderIcon:
+            aircraft.side !== PLAYER_SIDE || order === undefined || lastId === undefined
+              ? undefined
+              : complete
+                ? maneuverSlot(lastId).icon
+                : `${String(orderManeuverCount(order))}/${String(slots)}`,
           showRelative:
             !this.executing &&
             selected !== undefined &&
@@ -935,6 +1100,36 @@ export class BattleScene extends Scene {
     return getAircraft(this.battle, this.selectedAircraftId);
   }
 
+  private maneuversPerTurnFor(aircraft: AircraftState): number {
+    return Math.max(1, getAircraftCapabilities(aircraft.typeId)?.maneuversPerTurn ?? 1);
+  }
+
+  private poseAfterQueue(aircraft: AircraftState, maneuverIds: readonly string[]): AircraftState | undefined {
+    if (maneuverIds.length === 0) {
+      return aircraft;
+    }
+    const aircraftType = getAircraftType(aircraft.typeId);
+    if (aircraftType === undefined) {
+      return undefined;
+    }
+    const path = calculateManeuverQueuePath(
+      aircraft,
+      maneuverIds,
+      aircraftType.agility,
+      aircraftType.maneuverIds,
+    );
+    if (path === undefined) {
+      return undefined;
+    }
+    return {
+      ...aircraft,
+      hex: { q: path.final.hex.q, r: path.final.hex.r },
+      heading: path.final.heading,
+      altitude: path.final.altitude,
+      energy: path.final.energy,
+    };
+  }
+
   private playerManeuverOptions(): ManeuverOption[] {
     const aircraft = this.selectedAircraft();
     if (
@@ -951,18 +1146,42 @@ export class BattleScene extends Scene {
     if (aircraftType === undefined) {
       return [];
     }
-    return listManeuverOptions(aircraft, aircraftType.agility, aircraftType.maneuverIds);
+    const slots = this.maneuversPerTurnFor(aircraft);
+    const queued = orderFor(this.playerOrders, aircraft.id)?.maneuverIds ?? [];
+    if (queued.length >= slots) {
+      return [];
+    }
+    const pose = this.poseAfterQueue(aircraft, queued);
+    if (pose === undefined) {
+      return [];
+    }
+    return listManeuverOptions(pose, aircraftType.agility, aircraftType.maneuverIds);
   }
 
-  private selectedPreview():
-    { definition: ManeuverDefinition; result: ManeuverResult } | undefined {
-    const option = this.playerManeuverOptions().find(
-      (entry) => entry.definition.id === this.selectedManeuverId && entry.result !== undefined,
-    );
-    if (option === undefined || option.result === undefined) {
+  private selectedQueuePreview():
+    { maneuverIds: readonly string[]; result: ManeuverResult } | undefined {
+    const aircraft = this.selectedAircraft();
+    if (aircraft === undefined || aircraft.side !== PLAYER_SIDE) {
       return undefined;
     }
-    return { definition: option.definition, result: option.result };
+    const order = orderFor(this.playerOrders, aircraft.id);
+    if (order === undefined || order.maneuverIds.length === 0) {
+      return undefined;
+    }
+    const aircraftType = getAircraftType(aircraft.typeId);
+    if (aircraftType === undefined) {
+      return undefined;
+    }
+    const result = calculateManeuverQueuePath(
+      aircraft,
+      order.maneuverIds,
+      aircraftType.agility,
+      aircraftType.maneuverIds,
+    );
+    if (result === undefined) {
+      return undefined;
+    }
+    return { maneuverIds: order.maneuverIds, result };
   }
 
   private selectManeuver(id: string): void {
@@ -975,16 +1194,22 @@ export class BattleScene extends Scene {
       return;
     }
 
-    if (this.selectedManeuverId === id) {
-      this.selectedManeuverId = undefined;
-      this.playerOrders = this.playerOrders.filter((item) => item.aircraftId !== aircraft.id);
-    } else {
-      this.selectedManeuverId = id;
-      this.playerOrders = [
-        ...this.playerOrders.filter((item) => item.aircraftId !== aircraft.id),
-        { aircraftId: aircraft.id, maneuverId: id },
-      ];
+    const slots = this.maneuversPerTurnFor(aircraft);
+    const existing = orderFor(this.playerOrders, aircraft.id)?.maneuverIds ?? [];
+    if (existing.length >= slots) {
+      return;
+    }
+    const nextIds = [...existing, id];
+    this.playerOrders = [
+      ...this.playerOrders.filter((item) => item.aircraftId !== aircraft.id),
+      { aircraftId: aircraft.id, maneuverIds: nextIds },
+    ];
+    this.audio.play("ui");
+    // Keep the ring open at the end of the queued path so the next slot is one tap away.
+    if (nextIds.length >= slots) {
       this.selectNextUnordered(aircraft.id);
+    } else {
+      this.maneuverPickerOpen = true;
     }
     this.drawHexHighlight();
     this.drawFiringArc();
@@ -993,16 +1218,47 @@ export class BattleScene extends Scene {
     this.updateHud();
   }
 
+  private undoLastManeuver(): void {
+    const aircraft = this.selectedAircraft();
+    if (aircraft === undefined || aircraft.side !== PLAYER_SIDE || this.executing) {
+      return;
+    }
+    const order = orderFor(this.playerOrders, aircraft.id);
+    if (order === undefined || order.maneuverIds.length === 0) {
+      return;
+    }
+    const nextIds = order.maneuverIds.slice(0, -1);
+    this.audio.play("undo");
+    if (nextIds.length === 0) {
+      this.playerOrders = this.playerOrders.filter((item) => item.aircraftId !== aircraft.id);
+    } else {
+      this.playerOrders = [
+        ...this.playerOrders.filter((item) => item.aircraftId !== aircraft.id),
+        { aircraftId: aircraft.id, maneuverIds: nextIds },
+      ];
+    }
+    this.maneuverPickerOpen = this.canOpenManeuverPicker(aircraft);
+    this.drawHexHighlight();
+    this.drawFiringArc();
+    this.drawAircraftHighlight();
+    this.drawGhost();
+    this.updateHud();
+  }
+
   private selectNextUnordered(currentId: string): void {
-    const next = livingAircraft(this.battle, PLAYER_SIDE).find(
-      (entry) => entry.id !== currentId && orderFor(this.playerOrders, entry.id) === undefined,
-    );
+    const next = livingAircraft(this.battle, PLAYER_SIDE).find((entry) => {
+      if (entry.id === currentId) {
+        return false;
+      }
+      return !isOrderComplete(orderFor(this.playerOrders, entry.id), this.maneuversPerTurnFor(entry));
+    });
+    this.maneuverPickerOpen = false;
     if (next === undefined) {
       return;
     }
     this.selectedAircraftId = next.id;
     this.selectedHex = { q: next.hex.q, r: next.hex.r };
-    this.selectedManeuverId = undefined;
+    this.maneuverPickerOpen = this.canOpenManeuverPicker(next);
   }
 
   private drawGhost(): void {
@@ -1012,15 +1268,16 @@ export class BattleScene extends Scene {
     }
     for (const aircraft of livingAircraft(this.battle, PLAYER_SIDE)) {
       const order = orderFor(this.playerOrders, aircraft.id);
-      if (order === undefined) {
+      if (order === undefined || order.maneuverIds.length === 0) {
         continue;
       }
-      const preview = this.previewFor(aircraft, order.maneuverId);
-      if (preview === undefined) {
-        continue;
-      }
-      const selected = aircraft.id === this.selectedAircraftId;
-      this.paintGhostPath(aircraft, preview.result, selected, COLORS.ghostFill, COLORS.ghostStroke);
+      this.paintQueuedGhost(
+        aircraft,
+        order.maneuverIds,
+        aircraft.id === this.selectedAircraftId,
+        COLORS.ghostFill,
+        COLORS.ghostStroke,
+      );
     }
     if (!this.debugFlags.paths) {
       return;
@@ -1029,6 +1286,11 @@ export class BattleScene extends Scene {
     for (const entry of plan.debug) {
       const aircraft = getAircraft(this.battle, entry.aircraftId);
       if (aircraft === undefined) {
+        continue;
+      }
+      const previewIds = entry.chosenManeuverIds;
+      if (previewIds.length > 1) {
+        this.paintQueuedGhost(aircraft, previewIds, false, COLORS.ghostAiFill, COLORS.ghostAiStroke);
         continue;
       }
       const preview = this.previewFor(aircraft, entry.chosenManeuverId);
@@ -1065,6 +1327,47 @@ export class BattleScene extends Scene {
     paintManeuverPreview(this.ghostLayer, aircraft, result, selected, fill, stroke);
   }
 
+  private paintQueuedGhost(
+    aircraft: AircraftState,
+    maneuverIds: readonly string[],
+    selected: boolean,
+    fill: number,
+    stroke: number,
+  ): void {
+    const aircraftType = getAircraftType(aircraft.typeId);
+    if (aircraftType === undefined || maneuverIds.length === 0) {
+      return;
+    }
+    let pose: AircraftState = aircraft;
+    const total = maneuverIds.length;
+    for (let i = 0; i < total; i += 1) {
+      const id = maneuverIds[i];
+      if (id === undefined) {
+        return;
+      }
+      const definition = getManeuver(id);
+      if (definition === undefined) {
+        return;
+      }
+      const segment = calculateManeuverPath(pose, definition, aircraftType.agility);
+      if (segment === undefined) {
+        return;
+      }
+      const opacity = selected ? 0.4 + (0.6 * (i + 1)) / total : 0.22 + (0.4 * (i + 1)) / total;
+      paintManeuverPreview(this.ghostLayer, pose, segment, selected, fill, stroke, {
+        opacityScale: opacity,
+        showAircraftGhost: i === total - 1,
+      });
+      pose = {
+        ...pose,
+        hex: { q: segment.final.hex.q, r: segment.final.hex.r },
+        heading: segment.final.heading,
+        altitude: segment.final.altitude,
+        energy: segment.final.energy,
+      };
+    }
+  }
+
   private fadeGhosts(): Promise<void> {
     const reduced = prefersReducedMotion();
     const duration = reduced ? 0 : PRESENTATION.animation.pathPreviewFade;
@@ -1083,17 +1386,25 @@ export class BattleScene extends Scene {
   }
 
   private async executeTurn(): Promise<void> {
-    if (this.executing || this.matchFinished() || this.scenario === undefined || !hasCompleteOrders(this.battle, PLAYER_SIDE, this.playerOrders)) {
+    if (
+      this.executing ||
+      this.matchFinished() ||
+      this.scenario === undefined ||
+      !hasCompleteOrders(this.battle, PLAYER_SIDE, this.playerOrders, getAircraftCapabilities)
+    ) {
       return;
     }
 
     this.executing = true;
+    this.maneuverPickerOpen = false;
     document.body.classList.add("phase-executing");
     this.drawHexHighlight();
     this.drawFiringArc();
     this.drawAircraftHighlight();
     this.updateHud();
     this.audio.play("execute");
+    this.audio.setEngineThrottle(1);
+    this.motionTrail?.clear();
     await this.wait(prefersReducedMotion() ? 0 : PRESENTATION.animation.executeTransitionDuration);
     await this.fadeGhosts();
 
@@ -1107,18 +1418,26 @@ export class BattleScene extends Scene {
 
     this.combatEffects?.setSeed(this.battle.seed + this.battle.turn);
     await this.playMoveEvents(result.events);
+    this.motionTrail?.clear();
     this.battle = result.state;
     this.playerOrders = [];
-    this.selectedManeuverId = undefined;
+    this.maneuverPickerOpen = false;
     const selected = this.selectedAircraft();
     if (selected !== undefined && !selected.destroyed && !selected.disengaged) {
       this.selectedHex = selected.hex;
     }
     this.executing = false;
-    if (!this.cameraUserAdjusted) {
-      this.fitCamera();
+    this.audio.setEngineThrottle(0);
+    const nextUp = this.selectedAircraft();
+    if (nextUp === undefined || !this.canOpenManeuverPicker(nextUp)) {
+      this.selectPlayerAircraft();
+    } else {
+      this.maneuverPickerOpen = true;
     }
     this.syncAircraftViews();
+    if (!this.cameraUserAdjusted) {
+      this.fitCamera(true);
+    }
     this.drawHexHighlight();
     this.drawFiringArc();
     this.drawAircraftHighlight();
@@ -1150,11 +1469,15 @@ export class BattleScene extends Scene {
       (a, b) => a - b,
     );
     const tracks = altitudeTracks(this.battle, events);
+    let fromRest = true;
     for (const [index, stepIndex] of stepIndexes.entries()) {
       this.executionStepText = `Step ${String(index + 1)}/${String(stepIndexes.length)}`;
       this.updateDebugMeta();
-      await this.playStep(movesByStep.get(stepIndex) ?? [], tracks);
-      await this.playCombat(combatByStep.get(stepIndex) ?? [], wrecked);
+      const combat = combatByStep.get(stepIndex) ?? [];
+      const toRest = combat.length > 0 || index === stepIndexes.length - 1;
+      await this.playStep(movesByStep.get(stepIndex) ?? [], tracks, stepEase(fromRest, toRest));
+      await this.playCombat(combat, wrecked);
+      fromRest = toRest;
     }
     this.executionStepText = "";
     this.updateDebugMeta();
@@ -1163,6 +1486,7 @@ export class BattleScene extends Scene {
   private playStep(
     moves: Extract<BattleEvent, { type: "move" }>[],
     tracks: ReadonlyMap<string, AltitudeTrack>,
+    ease: string,
   ): Promise<void> {
     return new Promise((resolve) => {
       if (moves.length === 0) {
@@ -1182,6 +1506,11 @@ export class BattleScene extends Scene {
 
       const reduced = prefersReducedMotion();
       this.nudgeCamera(moves);
+      // One shared duration per step keeps every aircraft in lockstep, so chained
+      // steps flow without anyone idling while a slower tween finishes.
+      const duration = moves.some((move) => !hexEquals(move.from, move.to))
+        ? PRESENTATION.animation.movementStepDuration
+        : PRESENTATION.animation.movementHoldDuration;
 
       for (const move of moves) {
         const view = this.aircraftViews.get(move.aircraftId);
@@ -1203,15 +1532,6 @@ export class BattleScene extends Scene {
         const bank = reduced ? 0 : bankForHeadingChange(view.heading, move.heading);
         const to = hexToPixel(move.to, HEX_SIZE);
         const holding = hexEquals(move.from, move.to);
-        const altDelta = (track?.end ?? move.altitude) - (track?.start ?? view.lastAltitude);
-        let duration = holding
-          ? PRESENTATION.animation.movementHoldDuration
-          : PRESENTATION.animation.movementStepDuration;
-        if (!reduced && altDelta > 0) {
-          duration *= PRESENTATION.animation.climbDurationScale;
-        } else if (!reduced && altDelta < 0) {
-          duration *= PRESENTATION.animation.diveDurationScale;
-        }
 
         const proxy = {
           x: view.container.x,
@@ -1226,7 +1546,7 @@ export class BattleScene extends Scene {
           rot: toRot,
           scale: toScale,
           duration,
-          ease: altDelta < 0 ? "Sine.easeIn" : "Sine.easeInOut",
+          ease,
           onUpdate: (tween) => {
             const progress = tween.progress;
             const bankNow = Math.sin(progress * Math.PI) * bank;
@@ -1237,6 +1557,10 @@ export class BattleScene extends Scene {
             const altNow =
               track === undefined ? move.altitude : track.start + (track.end - track.start) * t;
             applyShadowForAltitude(view, altNow);
+            if (!reduced && !holding && this.motionTrail !== undefined) {
+              this.motionTrail.push(move.aircraftId, proxy.x, proxy.y);
+              this.motionTrail.redraw();
+            }
           },
           onComplete: () => {
             view.lastAltitude = move.altitude;
@@ -1250,27 +1574,63 @@ export class BattleScene extends Scene {
   }
 
   private nudgeCamera(moves: Extract<BattleEvent, { type: "move" }>[]): void {
-    if (this.cameraUserAdjusted || prefersReducedMotion() || moves.length === 0) {
+    if (this.cameraUserAdjusted || moves.length === 0) {
       return;
     }
-    if (!canPan(this.cameras.main.zoom, this.overviewZoom())) {
+    // Follow the whole fight: current positions plus where everyone ends this step.
+    const destinations = moves.map((move) => hexToPixel(move.to, HEX_SIZE));
+    this.frameAction(this.actionPoints(destinations), PRESENTATION.animation.movementStepDuration);
+  }
+
+  private actionPoints(extra: readonly { x: number; y: number }[] = []): { x: number; y: number }[] {
+    const points = livingAircraft(this.battle).map((aircraft) => {
+      const view = this.aircraftViews.get(aircraft.id);
+      return view === undefined
+        ? hexToPixel(aircraft.hex, HEX_SIZE)
+        : { x: view.container.x, y: view.container.y };
+    });
+    return [...points, ...extra];
+  }
+
+  /** Smoothly zoom and pan so the given world points sit inside the usable view. */
+  private frameAction(points: readonly { x: number; y: number }[], duration: number): void {
+    const { width, height } = this.scale;
+    if (width <= 0 || height <= 0) {
       return;
     }
-    let x = 0;
-    let y = 0;
-    for (const move of moves) {
-      const point = hexToPixel(move.to, HEX_SIZE);
-      x += point.x;
-      y += point.y;
+    const insets = cameraInsets(applyLayoutMode(width, height));
+    const frame = actionFrame(points, width, height, insets, this.overviewZoom());
+    if (frame === undefined) {
+      return;
     }
-    x /= moves.length;
-    y /= moves.length;
     const cam = this.cameras.main;
-    const mid = cam.worldView;
-    const cx = (mid.left + mid.right) / 2;
-    const cy = (mid.top + mid.bottom) / 2;
-    const strength = PRESENTATION.camera.executionFollow;
-    cam.centerOn(lerp(cx, x, strength), lerp(cy, y, strength));
+    const apply = (zoom: number, x: number, y: number): void => {
+      cam.setZoom(zoom);
+      cam.centerOn(x, y);
+      this.constrainCamera();
+    };
+    this.cameraTween?.stop();
+    this.cameraTween = undefined;
+    if (duration <= 0 || prefersReducedMotion()) {
+      apply(frame.zoom, frame.x, frame.y);
+      return;
+    }
+    const start = viewCenterFromScroll(cam.scrollX, cam.scrollY, cam.width, cam.height);
+    const proxy = { zoom: cam.zoom, x: start.x, y: start.y };
+    this.cameraTween = this.tweens.add({
+      targets: proxy,
+      zoom: frame.zoom,
+      x: frame.x,
+      y: frame.y,
+      duration,
+      ease: "Sine.easeInOut",
+      onUpdate: () => {
+        apply(proxy.zoom, proxy.x, proxy.y);
+      },
+      onComplete: () => {
+        this.cameraTween = undefined;
+      },
+    });
   }
 
   private async playCombat(events: CombatPlaybackEvent[], wrecked: Set<string>): Promise<void> {
@@ -1282,6 +1642,7 @@ export class BattleScene extends Scene {
     const lines: string[] = [];
     let currentFire: Extract<BattleEvent, { type: "fire" }> | undefined;
     const effects = this.combatEffects;
+    const reduced = prefersReducedMotion();
 
     for (const event of events) {
       if (event.type === "fire") {
@@ -1292,7 +1653,11 @@ export class BattleScene extends Scene {
           continue;
         }
         effects.playFire(fromView, toView, event.quality);
-        this.audio.play("gun");
+        this.audio.play("gun", {
+          pan: this.panAt(fromView.container.x),
+          intensity: shotIntensity(event.quality),
+        });
+        await this.wait(reduced ? 0 : PRESENTATION.combat.fireBurstDuration);
         continue;
       }
 
@@ -1304,29 +1669,53 @@ export class BattleScene extends Scene {
           effects.playMiss(toView);
         }
         lines.push(`MISS ${event.shooterId} → ${event.targetId}`);
+        await this.wait(reduced ? 0 : PRESENTATION.combat.hitFeedbackDuration * 0.6);
         continue;
       }
 
       if (event.type === "hit" && currentFire !== undefined) {
         const toView = this.aircraftViews.get(event.targetId);
         if (toView !== undefined) {
-          effects?.playHit(toView);
+          effects?.playHit(toView, currentFire.quality);
           flashAircraftHit(this, toView);
           const damaged = getAircraft(this.battle, event.targetId);
-          this.smoke?.burst(toView, event.targetId, Math.max(1, smokeSeverity(damaged?.damage, damaged?.destroyed === true)));
-          this.audio.play("impact");
+          this.smoke?.burst(
+            toView,
+            event.targetId,
+            Math.max(2, smokeSeverity(damaged?.damage, damaged?.destroyed === true) + 1),
+          );
+          this.audio.play("impact", {
+            pan: this.panAt(toView.container.x),
+            intensity: shotIntensity(currentFire.quality),
+          });
+          this.shakeForShot(currentFire.quality);
         }
         lines.push(`HIT ${event.shooterId} → ${event.targetId}`);
+        await this.wait(reduced ? 0 : PRESENTATION.combat.hitFeedbackDuration);
         continue;
       }
 
       if (event.type === "damage") {
         lines.push(`${event.aircraftId} ${event.component} +${String(event.amount)}`);
         const toView = this.aircraftViews.get(event.aircraftId);
+        const live = getAircraft(this.battle, event.aircraftId);
         if (toView !== undefined) {
-          effects?.playDamage(toView, event.component);
-          this.audio.play("damage");
+          effects?.playDamage(toView, event.component, event.amount);
+          this.audio.play("damage", { pan: this.panAt(toView.container.x) });
+          if (live !== undefined) {
+            paintAircraftView(
+              toView,
+              { ...live, damage: event.total },
+              aircraftCallsign(live, this.battle.aircraft),
+            );
+            this.smoke?.burst(
+              toView,
+              event.aircraftId,
+              Math.max(1, smokeSeverity(event.total, false) + (event.component === "engine" ? 1 : 0)),
+            );
+          }
         }
+        await this.wait(reduced ? 0 : PRESENTATION.combat.damageFeedbackDuration);
         continue;
       }
 
@@ -1336,10 +1725,12 @@ export class BattleScene extends Scene {
         const view = this.aircraftViews.get(event.aircraftId);
         if (view !== undefined && aircraft !== undefined) {
           effects?.playDestroyed(view);
-          this.audio.play("destroyed");
+          this.audio.play("destroyed", { pan: this.panAt(view.container.x) });
+          this.shakeForShot("excellent");
           this.playDestruction(view, aircraft);
         }
         lines.push(`DESTROYED ${event.aircraftId} (${event.reason})`);
+        await this.wait(reduced ? 0 : PRESENTATION.combat.destroyedAnimationDuration * 0.45);
         continue;
       }
 
@@ -1358,8 +1749,19 @@ export class BattleScene extends Scene {
       this.firingReadoutEl.textContent = lines.join("\n");
     }
 
-    await this.wait(PRESENTATION.combat.hitFeedbackDuration);
+    await this.wait(reduced ? 0 : 120);
     this.combatEffects?.clear();
+  }
+
+  private shakeForShot(quality: "snapshot" | "good" | "excellent"): void {
+    if (prefersReducedMotion()) {
+      return;
+    }
+    const intensity =
+      quality === "excellent"
+        ? PRESENTATION.combat.cameraShakeExcellent
+        : PRESENTATION.combat.cameraShakeHit;
+    this.cameras.main.shake(140, intensity);
   }
 
   private playDestruction(view: AircraftView, aircraft: AircraftState): void {
@@ -1381,6 +1783,11 @@ export class BattleScene extends Scene {
         view.container.setAlpha(0.4);
       },
     });
+  }
+
+  private panAt(worldX: number): number {
+    const view = this.cameras.main.worldView;
+    return panForWorldX(worldX, view.left, view.right);
   }
 
   private wait(ms: number): Promise<void> {
@@ -1442,13 +1849,29 @@ export class BattleScene extends Scene {
         return `${callsign} left the map${selected}`;
       }
       const order = orderFor(this.playerOrders, aircraft.id);
-      if (order === undefined) {
+      const slots = this.maneuversPerTurnFor(aircraft);
+      if (order === undefined || order.maneuverIds.length === 0) {
         return `${callsign} needs order${selected}`;
       }
-      const maneuver = getManeuver(order.maneuverId);
-      return `${callsign} ${maneuver?.name ?? order.maneuverId}${selected}`;
+      const names = order.maneuverIds
+        .map((id) => getManeuver(id)?.name ?? id)
+        .join(" → ");
+      const progress = isOrderComplete(order, slots)
+        ? names
+        : `${names} (${String(order.maneuverIds.length)}/${String(slots)})`;
+      return `${callsign} ${progress}${selected}`;
     });
     this.orderRosterEl.textContent = lines.join("\n");
+  }
+
+  private playerEngineDamaged(): boolean {
+    return this.battle.aircraft.some(
+      (aircraft) =>
+        aircraft.side === PLAYER_SIDE &&
+        !aircraft.destroyed &&
+        !aircraft.disengaged &&
+        (aircraft.damage.engine ?? 0) > 0,
+    );
   }
 
   private updateHud(): void {
@@ -1458,7 +1881,7 @@ export class BattleScene extends Scene {
     document.body.classList.toggle("match-victory", result.outcome === "victory");
     document.body.classList.toggle("match-defeat", result.outcome === "defeat");
     document.body.classList.toggle("match-draw", result.outcome === "draw");
-    this.audio.setEngine(this.scenario !== undefined && !finished, false);
+    this.audio.setEngine(this.scenario !== undefined && !finished, this.playerEngineDamaged());
 
     if (this.turnReadout !== null) {
       const aiName = AI_DIFFICULTY_LABELS[this.aiDifficulty].name;
@@ -1469,7 +1892,12 @@ export class BattleScene extends Scene {
           : `Turn ${String(this.battle.turn)}  Planning · ${aiName}`;
     }
     if (this.phaseChip !== null) {
-      const ready = hasCompleteOrders(this.battle, PLAYER_SIDE, this.playerOrders);
+      const ready = hasCompleteOrders(
+        this.battle,
+        PLAYER_SIDE,
+        this.playerOrders,
+        getAircraftCapabilities,
+      );
       this.phaseChip.textContent = this.executing
         ? "EXECUTING"
         : finished
@@ -1499,9 +1927,22 @@ export class BattleScene extends Scene {
     }
 
     if (this.executeBtn !== null) {
-      const ready = hasCompleteOrders(this.battle, PLAYER_SIDE, this.playerOrders);
+      const ready = hasCompleteOrders(
+        this.battle,
+        PLAYER_SIDE,
+        this.playerOrders,
+        getAircraftCapabilities,
+      );
       this.executeBtn.disabled = this.executing || finished || !ready;
       this.executeBtn.textContent = this.executing ? "EXECUTING…" : "EXECUTE";
+    }
+    if (this.undoOrderBtn !== null) {
+      const selected = this.selectedAircraft();
+      const queued =
+        selected !== undefined && selected.side === PLAYER_SIDE
+          ? orderManeuverCount(orderFor(this.playerOrders, selected.id))
+          : 0;
+      this.undoOrderBtn.disabled = this.executing || finished || queued === 0;
     }
     if (this.resetBtn !== null) {
       this.resetBtn.disabled = this.executing;
@@ -1533,7 +1974,7 @@ export class BattleScene extends Scene {
     this.aircraftNameEl.textContent = `${callsign}  ${definition?.name ?? aircraft.typeId}`;
     renderSelectedStats(this.aircraftStatsEl, aircraft, document.body.dataset.layout === "phone-landscape");
 
-    const preview = this.selectedPreview();
+    const preview = this.selectedQueuePreview();
     if (this.maneuverPreviewEl !== null) {
       if (this.executing) {
         this.maneuverPreviewEl.textContent = "Resolving turn…";
@@ -1545,11 +1986,15 @@ export class BattleScene extends Scene {
         this.maneuverPreviewEl.textContent = "Aircraft left the map";
       } else if (preview === undefined) {
         this.maneuverPreviewEl.textContent =
-          aircraft.side === PLAYER_SIDE ? "Tap a maneuver around the aircraft" : "";
+          aircraft.side === PLAYER_SIDE
+            ? this.maneuverPickerOpen
+              ? `Pick next maneuver (${String(this.maneuversPerTurnFor(aircraft))} this turn)`
+              : `Tap aircraft again to queue (${String(this.maneuversPerTurnFor(aircraft))} this turn)`
+            : "";
       } else {
-        this.maneuverPreviewEl.textContent = renderManeuverPreviewCopy(
+        this.maneuverPreviewEl.textContent = renderQueuePreviewCopy(
           aircraft,
-          preview.definition,
+          preview.maneuverIds,
           preview.result,
         );
         if (!isOnBattleBoard(preview.result.final.hex, this.battle.columns, this.battle.rows)) {
@@ -1580,13 +2025,12 @@ export class BattleScene extends Scene {
     }
     if (aircraft === undefined) {
       this.dockPrimaryEl.textContent = "Tap a Camel";
-      this.dockOrderEl.textContent = "Pick a maneuver on the map";
+      this.dockOrderEl.textContent = "Tap aircraft to choose maneuvers";
       return;
     }
     const typeName = getAircraftType(aircraft.typeId)?.name ?? aircraft.typeId;
     const callsign = aircraftCallsign(aircraft, this.battle.aircraft);
     this.dockPrimaryEl.textContent = renderDockPrimary(aircraft, callsign, typeName);
-    const preview = this.selectedPreview();
     if (this.executing) {
       this.dockOrderEl.textContent = "Resolving turn…";
       return;
@@ -1595,26 +2039,38 @@ export class BattleScene extends Scene {
       this.dockOrderEl.textContent = "Match over — RESTART";
       return;
     }
-    this.dockOrderEl.textContent = renderDockOrder(
-      preview?.definition.name.toUpperCase(),
-      aircraft.side === PLAYER_SIDE ? undefined : "Inspecting opponent",
-    );
+    if (aircraft.side !== PLAYER_SIDE) {
+      this.dockOrderEl.textContent = renderDockOrder(undefined, "Inspecting opponent");
+      return;
+    }
+    const slots = this.maneuversPerTurnFor(aircraft);
+    const ids = orderFor(this.playerOrders, aircraft.id)?.maneuverIds ?? [];
+    this.dockOrderEl.textContent = renderDockOrder(formatManeuverQueueSlots(ids, slots), undefined);
   }
 
   private syncManeuverSelector(): void {
     if (this.maneuverSelectorEl === null) {
       return;
     }
-    const options = this.playerManeuverOptions();
     const aircraft = this.selectedAircraft();
-    if (options.length === 0 || aircraft === undefined) {
+    const show =
+      this.maneuverPickerOpen &&
+      aircraft !== undefined &&
+      this.canOpenManeuverPicker(aircraft);
+    // Legal options only — blocked chips cluttered the map without helping.
+    const options = show
+      ? this.playerManeuverOptions().filter((option) => option.blocked === undefined)
+      : [];
+    if (!show || aircraft === undefined || options.length === 0) {
       this.lastSelectorKey = "";
       this.maneuverSelectorEl.replaceChildren();
       this.maneuverSelectorEl.hidden = true;
       return;
     }
     const cam = this.cameras.main;
-    const world = hexToPixel(aircraft.hex, HEX_SIZE);
+    const queued = orderFor(this.playerOrders, aircraft.id)?.maneuverIds ?? [];
+    const anchor = this.poseAfterQueue(aircraft, queued) ?? aircraft;
+    const world = hexToPixel(anchor.hex, HEX_SIZE);
     const canvas = this.sys.game.canvas.getBoundingClientRect();
     const origin = worldToScreen(
       world.x,
@@ -1628,23 +2084,29 @@ export class BattleScene extends Scene {
       canvas.top + cam.y,
     );
     const view = this.aircraftViews.get(aircraft.id);
-    const radii = maneuverRingRadii(view?.visualScale ?? spriteScaleForAltitude(aircraft.altitude), cam.zoom);
+    const radii = maneuverRingRadii(
+      anchor === aircraft
+        ? (view?.visualScale ?? spriteScaleForAltitude(aircraft.altitude))
+        : spriteScaleForAltitude(anchor.altitude),
+      cam.zoom,
+    );
     const layout = layoutManeuverSelector(
       origin,
       options.map((option) => option.definition.id),
       radii.innerRadius,
       radii.outerRadius,
     );
-    const key = `${aircraft.id}|${this.selectedManeuverId ?? ""}|${options
-      .map((option) => `${option.definition.id}:${option.blocked ?? ""}`)
-      .join(",")}|${this.executing ? "1" : "0"}`;
+    const queuedCount = orderManeuverCount(orderFor(this.playerOrders, aircraft.id));
+    const key = `${aircraft.id}|${String(queuedCount)}|${options
+      .map((option) => option.definition.id)
+      .join(",")}|open`;
     if (key !== this.lastSelectorKey) {
       this.lastSelectorKey = key;
       renderManeuverSelector(
         this.maneuverSelectorEl,
         options,
         layout,
-        this.selectedManeuverId,
+        undefined,
         (id) => {
           this.selectManeuver(id);
         },
@@ -1689,7 +2151,7 @@ export class BattleScene extends Scene {
     cam.setScroll(clamped.x, clamped.y);
   }
 
-  private fitCamera(): void {
+  private fitCamera(animate = false): void {
     const { width, height } = this.scale;
     if (width <= 0 || height <= 0) {
       return;
@@ -1699,6 +2161,10 @@ export class BattleScene extends Scene {
     this.cameras.main.setViewport(0, 0, width, height);
     this.cameras.main.removeBounds();
     if (!this.cameraUserAdjusted) {
+      if (this.scenario !== undefined && livingAircraft(this.battle).length > 0) {
+        this.frameAction(this.actionPoints(), animate ? PRESENTATION.camera.reframeDuration : 0);
+        return;
+      }
       const zoom = this.overviewZoom();
       this.cameras.main.setZoom(zoom);
       const look = cameraLookAt(this.bounds, insets, zoom);
@@ -1732,22 +2198,29 @@ function battleStatusText(
   if (result.outcome === "draw") {
     return "Draw — both sides are out";
   }
-  const ready = livingPlayers.filter((aircraft) => orderFor(orders, aircraft.id) !== undefined).length;
+  const slotsFor = (aircraft: AircraftState): number =>
+    Math.max(1, getAircraftCapabilities(aircraft.typeId)?.maneuversPerTurn ?? 1);
+  const ready = livingPlayers.filter((aircraft) =>
+    isOrderComplete(orderFor(orders, aircraft.id), slotsFor(aircraft)),
+  ).length;
   const needed = livingPlayers.length;
   if (needed === 0) {
     return "Planning";
   }
   if (ready < needed) {
-    const waiting = livingPlayers.filter((aircraft) => orderFor(orders, aircraft.id) === undefined);
+    const waiting = livingPlayers.filter(
+      (aircraft) => !isOrderComplete(orderFor(orders, aircraft.id), slotsFor(aircraft)),
+    );
     const next = waiting[0];
     const label = next === undefined ? "a Camel" : aircraftCallsign(next, roster);
+    const slots = next === undefined ? 3 : slotsFor(next);
     return needed === 1
-      ? "Planning — pick a maneuver, then EXECUTE"
-      : `Planning — ${String(ready)}/${String(needed)} ordered. Pick a maneuver for ${label}`;
+      ? `Planning — queue ${String(slots)} maneuvers, then EXECUTE`
+      : `Planning — ${String(ready)}/${String(needed)} ready. Queue maneuvers for ${label}`;
   }
   return needed === 1
-    ? "Planning — pick a maneuver, then EXECUTE"
-    : "Planning — both Camels ordered. EXECUTE or tap to change";
+    ? "Planning — queue full. EXECUTE or UNDO to change"
+    : "Planning — all aircraft queued. EXECUTE or UNDO to change";
 }
 
 function isHudPointer(pointer: Input.Pointer): boolean {
@@ -1801,4 +2274,25 @@ function sourceImage(scene: Scene, key: string): CanvasImageSource | undefined {
     return image;
   }
   return undefined;
+}
+
+function shotIntensity(quality: "snapshot" | "good" | "excellent"): number {
+  if (quality === "excellent") {
+    return 1;
+  }
+  return quality === "good" ? 0.7 : 0.45;
+}
+
+/**
+ * Chain step tweens into one continuous flight: only accelerate out of a pause
+ * and decelerate into one (combat or end of turn), instead of stopping every hex.
+ */
+function stepEase(fromRest: boolean, toRest: boolean): string {
+  if (fromRest && toRest) {
+    return "Sine.easeInOut";
+  }
+  if (fromRest) {
+    return "Sine.easeIn";
+  }
+  return toRest ? "Sine.easeOut" : "Linear";
 }

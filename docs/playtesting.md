@@ -19,9 +19,9 @@ DEBUG (optional, not the player UI): tap **DEBUG** or open `http://localhost:517
 
 - Choose **1v1** or **2v2**, and an opponent **1 Easy** through **5 Ace**. The **1v1 / 2v2** button opens that picker again. Difficulty is remembered for RESTART.
 - C1 starts selected. In 2v2, tap a Camel on the map to inspect it. Labels are C1/C2 and A1/A2.
-- Gold ring = selected. Green ring plus **✓** and a small maneuver icon = that Camel already has an order. The HUD roster lists each Camel's maneuver.
-- Tap a Camel, then tap a maneuver **around the aircraft** (not a destination hex). After C1 is ordered, C2 is selected next. Tap a Camel to change its order before EXECUTE. At FIT, a heading-relative swipe can preview left/right/straight as an optional shortcut. The bottom strip shows status and EXECUTE.
-- EXECUTE is enabled only when every surviving Camel has an order. Player and AI orders then resolve on the same timeline.
+- Gold ring = selected. Green ring plus **✓** and a small maneuver icon = that Camel has a **full** maneuver queue. The HUD roster lists each Camel's queued maneuvers.
+- Tap a Camel — compact maneuver chips appear. Pick one (chips hide). Tap the same Camel again for the next slot until the queue is full (Camel 3). **UNDO** drops the last. After C1 is ready, C2 is selected (tap it to open chips). Dock shows `2/3 · …`. At FIT, a heading-relative swipe can append left/right/straight as an optional shortcut.
+- EXECUTE is enabled only when every surviving player aircraft has a complete queue. Player and AI queues then resolve on the same timeline.
 - Tracers, shot quality, HIT / MISS, and component labels play after each step. A wreck stops flying.
 - Victory: every enemy destroyed or off the map. Defeat: every Camel destroyed or off the map. One remaining Camel can still win.
 - Drag the map to pan only after zooming in. At FIT the whole board is visible and stays locked. Zoom stays centered on the map; pan cannot leave the hexes. Use **MENU** for **+ / − / FIT**, RESTART, 1v1, and DEBUG (pinch also zooms). Aircraft info is a top-left card that **HIDE** collapses to a phase chip. Essential play is tap-only: tap a Camel, tap a maneuver, tap EXECUTE.

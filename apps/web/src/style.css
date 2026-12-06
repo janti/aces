@@ -19,6 +19,17 @@ button {
   height: 100%;
 }
 
+/* Soft lens vignette over the map; never intercepts input. */
+#game-container::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse at 50% 45%, rgba(0, 0, 0, 0) 48%, rgba(18, 14, 8, 0.5) 100%),
+    linear-gradient(180deg, rgba(255, 244, 214, 0.05), rgba(0, 0, 0, 0) 40%);
+}
+
 #hud {
   position: absolute;
   left: max(12px, env(safe-area-inset-left));
@@ -174,6 +185,7 @@ button {
 #camera-controls button,
 #hud-toggle,
 #chrome-toggle,
+#undo-order-btn,
 #execute-btn,
 #scenario-picker-actions button,
 #scenario-difficulty button,
@@ -266,18 +278,17 @@ button {
   position: absolute;
   pointer-events: auto;
   display: flex;
-  flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 0;
-  padding: 2px 1px;
+  padding: 0;
+  min-width: 44px;
   min-height: 44px;
   border: 1px solid #c4a35a;
-  border-radius: 8px;
-  background: rgb(46 42 32 / 92%);
+  border-radius: 50%;
+  background: rgb(46 42 32 / 94%);
   color: #efe6d2;
-  font-family: Georgia, "Times New Roman", serif;
-  line-height: 1.05;
+  box-shadow: 0 1px 4px rgb(0 0 0 / 35%);
+  line-height: 1;
 }
 
 .maneuver-radial-btn.selected {
@@ -286,37 +297,40 @@ button {
 }
 
 .maneuver-radial-btn.blocked {
-  opacity: 0.55;
+  opacity: 0.45;
 }
 
 .maneuver-icon {
-  font-size: 16px;
+  font-size: 18px;
   line-height: 1;
 }
 
-.maneuver-radial-label {
-  font-size: 9px;
-  letter-spacing: 0.04em;
-  text-align: center;
-}
-
-.maneuver-reason {
-  font-size: 8px;
-  letter-spacing: 0.03em;
-  text-align: center;
-  color: #e8a090;
-}
-
+#undo-order-btn,
 #execute-btn {
   flex: 0 0 auto;
   align-self: stretch;
-  min-width: 108px;
   z-index: 3;
   padding: 8px 12px;
-  background: #c4a35a;
-  color: #2a2416;
   font-size: 16px;
   letter-spacing: 0.08em;
+  pointer-events: auto;
+}
+
+#undo-order-btn {
+  min-width: 72px;
+  background: rgb(46 42 32 / 92%);
+  color: #efe6d2;
+  border: 1px solid #c4a35a;
+}
+
+#undo-order-btn:disabled {
+  opacity: 0.45;
+}
+
+#execute-btn {
+  min-width: 108px;
+  background: #c4a35a;
+  color: #2a2416;
 }
 
 #execute-btn:disabled {
