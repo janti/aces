@@ -7,7 +7,9 @@ import {
   FIRING_TUNING,
   firingArcHexes,
   isInForwardArc,
+  isInGunLane,
 } from "./firing";
+import type { WeaponMountDefinition } from "./weapons";
 import {
   DIRECTIONS,
   getNeighbor,
@@ -86,10 +88,10 @@ describe("firing arc hex geometry", () => {
     }
   });
 
-  it("lists 15 hexes in a range-3 120° cone and none behind the shooter", () => {
+  it("lists the fixed-gun lane: nose line to range 3 plus point-blank cone edges", () => {
     for (const heading of DIRECTIONS) {
       const arc = firingArcHexes(ORIGIN, heading);
-      expect(arc).toHaveLength(3 + 5 + 7);
+      expect(arc).toHaveLength(3 + 2);
       for (const cell of arc) {
         const range = hexDistance(ORIGIN, cell);
         expect(range).toBeGreaterThanOrEqual(1);
@@ -203,13 +205,15 @@ describe("evaluateFiringOpportunity", () => {
       shooter({ hex: ORIGIN, heading: 0 }),
       target({ hex: hex(0, -2), heading: 3 }),
     );
+    // Cone edge at range 2 is outside the fixed-gun lane.
     const side = evaluateFiringOpportunity(
       shooter({ hex: hex(2, -1), heading: 4 }),
       target({ hex: ORIGIN, heading: 0 }),
     );
     expect(tail).toMatchObject({ attackAngle: "center", targetAspect: "tail", quality: "excellent" });
-    expect(nose).toMatchObject({ attackAngle: "center", targetAspect: "nose", quality: "good" });
-    expect(side).toMatchObject({ attackAngle: "edge", targetAspect: "side", range: 2, quality: "good" });
+    expect(nose).toMatchObject({ attackAngle: "center", targetAspect: "nose", quality: "snapshot" });
+    expect(side).toBeNull();
+    expect(classifyTargetAspect(hex(2, -1), ORIGIN, 0)).toBe("side");
     expect(classifyTargetAspect(ORIGIN, hex(0, -2), 0)).toBe("tail");
     expect(classifyTargetAspect(ORIGIN, hex(0, -2), 3)).toBe("nose");
   });
@@ -249,5 +253,49 @@ describe("evaluateFiringOpportunity", () => {
     expect(evaluateFiringOpportunities(camel, [camel, enemy, friend])).toEqual([
       expect.objectContaining({ targetId: "albatros-1" }),
     ]);
+  });
+});
+
+describe("fixed-gun lane and pivoting", () => {
+  it("only reaches the cone edge at point-blank range", () => {
+    expect(isInGunLane(ORIGIN, 0, hex(1, -1))).toBe(true);
+    expect(isInGunLane(ORIGIN, 0, hex(-1, 0))).toBe(true);
+    expect(isInGunLane(ORIGIN, 0, hex(2, -2))).toBe(false);
+    expect(isInGunLane(ORIGIN, 0, hex(1, -2))).toBe(false);
+    expect(isInGunLane(ORIGIN, 0, hex(0, -3))).toBe(true);
+    // The wider geometric cone still exists for aspect and rear guns.
+    expect(isInForwardArc(ORIGIN, 0, hex(2, -2))).toBe(true);
+  });
+
+  it("does not fire fixed guns while pivoting in place", () => {
+    const pose = shooter({ hex: ORIGIN, heading: 0 });
+    const foe = target({ hex: hex(0, -1), heading: 0 });
+    expect(evaluateFiringOpportunity(pose, foe, { pivoting: true })).toBeNull();
+    expect(evaluateFiringOpportunity(pose, foe, { pivoting: false })).not.toBeNull();
+  });
+
+  it("lets a flexible rear gun fire while pivoting", () => {
+    const rear: WeaponMountDefinition = {
+      id: "rear-lewis",
+      kind: "rear_flexible",
+      arc: "rear",
+      ammoPool: "rear",
+      requiresObserver: true,
+    };
+    const shot = evaluateFiringOpportunity(
+      shooter({ hex: ORIGIN, heading: 0 }),
+      target({ hex: hex(1, 1), heading: 0 }),
+      { pivoting: true },
+      rear,
+    );
+    expect(shot).toMatchObject({ arc: "rear" });
+  });
+
+  it("rates any tail shot as at least good", () => {
+    const shot = evaluateFiringOpportunity(
+      shooter({ hex: ORIGIN, heading: 0, altitude: 2 }),
+      target({ hex: hex(0, -3), heading: 0, altitude: 3 }),
+    );
+    expect(shot).toMatchObject({ targetAspect: "tail", quality: "good" });
   });
 });

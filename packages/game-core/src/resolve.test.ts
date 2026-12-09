@@ -853,3 +853,67 @@ describe("2v2 resolution", () => {
     expect(next.phase).toBe("planning");
   });
 });
+
+describe("fixed guns and fire discipline", () => {
+  function duel(camelHeading: 0 | 1, albatrosHex: ReturnType<typeof hex>, albatrosHeading: 0 | 1 | 3) {
+    return battle({
+      aircraft: battle().aircraft.map((aircraft) =>
+        aircraft.id === "camel-1"
+          ? { ...aircraft, heading: camelHeading }
+          : { ...aircraft, hex: albatrosHex, heading: albatrosHeading, altitude: 2 },
+      ),
+    });
+  }
+
+  function camelFireSteps(events: readonly BattleEvent[]): number[] {
+    return events
+      .filter((event): event is Extract<BattleEvent, { type: "fire" }> => event.type === "fire")
+      .filter((event) => event.shooterId === "camel-1")
+      .map((event) => event.stepIndex);
+  }
+
+  it("does not fire nose guns on a step where the shooter only pivots", () => {
+    const start = hex(0, 8);
+    const ahead = getNeighbor(getNeighbor(start, 1), 1);
+    const state = duel(0, ahead, 1);
+    const result = resolveTurn(
+      state,
+      [{ aircraftId: "camel-1", maneuverIds: ["hard-right"] }],
+      [{ aircraftId: "albatros-1", maneuverIds: ["straight"] }],
+      createSequenceRng([0.99]),
+      capabilities,
+    );
+    // Step 0 of a hard right is a rotation in place: the target is dead ahead but no shot.
+    expect(camelFireSteps(result.events)).not.toContain(0);
+  });
+
+  it("holds snapshot fire under aimed discipline but still takes good shots", () => {
+    const state = duel(0, hex(0, 3), 3);
+    const run = (discipline: "any" | "aimed") =>
+      camelFireSteps(
+        resolveTurn(
+          state,
+          [{ aircraftId: "camel-1", maneuverIds: ["straight"], fireDiscipline: discipline }],
+          [{ aircraftId: "albatros-1", maneuverIds: ["straight"] }],
+          createSequenceRng([0.99]),
+          capabilities,
+        ).events,
+      );
+    expect(run("any")).toContain(0);
+    expect(run("aimed")).not.toContain(0);
+    expect(run("aimed")).toContain(1);
+  });
+
+  it("does not spend ammo on a held snapshot", () => {
+    const state = duel(0, hex(0, 3), 3);
+    const result = resolveTurn(
+      state,
+      [{ aircraftId: "camel-1", maneuverIds: ["straight"], fireDiscipline: "aimed" }],
+      [{ aircraftId: "albatros-1", maneuverIds: ["straight"] }],
+      createSequenceRng([0.99]),
+      capabilities,
+    );
+    const shots = camelFireSteps(result.events).length;
+    expect(getAircraft(result.state, "camel-1")?.ammo).toBe(6 - shots);
+  });
+});

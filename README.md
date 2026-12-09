@@ -1,70 +1,89 @@
 # Aces Over the Front
 
-Browser-first, turn-based World War I aerial combat. You do not pick destination hexes. Each aircraft chooses a **maneuver** (a relative flight path with intermediate steps). After **EXECUTE**, every plane moves on the same timeline, and guns can fire **during** that movement — including mid-maneuver.
+**Turn-based World War I dogfighting in the browser.** Plan your Sopwith Camel's maneuvers, hit **EXECUTE**, and watch every aircraft fly the same timeline at once, with guns firing *during* the movement.
 
-The design idea: **predict where the enemy will fly, and put yourself in a firing position.**
+![A 2v2 battle over the Western Front: ghost planes show where each maneuver ends](docs/images/battle-2v2.jpg)
 
-Milestone 1 is a playable 1v1 / 2v2 dogfight for gameplay evaluation. Milestone 1.5 adds presentation (Western Front map, top-down aircraft art, audio, camera, and HUD) without changing combat rules. Milestone 2 (a September 1917 reconnaissance escort vertical slice) is in progress — see [Project status](#project-status).
+You never pick a destination hex. You pick a **maneuver** (straight, bank, hard turn, climb, dive, sideslip...) and the game shows where it ends. The skill is **predicting where the enemy will fly** and getting there first, ideally on their tail.
 
-## Requirements
+- **Simultaneous turns.** You and the AI commit blind; then both resolve step by step.
+- **Fixed guns.** Like the real thing, the guns point where the aircraft points. No turret shooting.
+- **Get on their tail.** A tail shot is always at least *good*; head-on passes are mostly *snapshots*.
+- **Real damage.** Engine, wings, controls and pilot take hits separately and change how you can fly.
+- **Five AI pilots**, from *Easy* to *Ace*, all deterministic from a seed.
 
-- Node.js **20.19+**
-- **pnpm** (this repo is a pnpm workspace; `packageManager` is `pnpm@12.4.2`)
+> **Status:** Milestone 1 / 1.5 (1v1 and 2v2 skirmish with full presentation) is playable. Milestone 2, a September 1917 reconnaissance escort mission, is in progress. See [Project status](#project-status).
+
+## Quick start
+
+Requirements: Node.js **20.19+** and **pnpm** (`packageManager` is `pnpm@12.4.2`).
 
 ```bash
 pnpm install
 pnpm dev
 ```
 
-`pnpm dev` starts the Vite app (usually `http://localhost:5173`). If that port is taken, Vite picks the next free one.
-
-## Commands
+Open the address Vite prints (usually `http://localhost:5173`).
 
 | Command | Purpose |
 | --- | --- |
 | `pnpm dev` | Run the web game |
-| `pnpm test` | Vitest (game rules and presentation helpers) |
+| `pnpm test` | Vitest (game rules, AI and presentation helpers) |
 | `pnpm typecheck` | `tsc --noEmit` across packages |
 | `pnpm lint` | ESLint |
 | `pnpm build` | Production web build (`apps/web`) |
 | `pnpm format` | Prettier |
 
-After implementation work, run **tests, typecheck, lint, and the web build**, and fix failures.
-
 ## How to play
 
-1. Choose **1v1** (Camel vs Albatros) or **2v2**, and an AI difficulty **1 Easy** through **5 Ace**.
-2. Inspect the board. Callsigns are **C1/C2** (Camels, south) and **A1/A2** (Albatros, north).
-3. The first Camel is already selected with its maneuver ring open. Tap a maneuver **around the aircraft** (radial menu). Do not tap a destination hex.
-4. A Camel queues several maneuvers per turn (shown as `0/3`). After each pick the ring stays open and moves to the **end of the planned path**, so the next slot is one tap away. When the queue is full, the next unordered Camel is selected automatically. **UNDO** removes the last queued maneuver.
-5. When every living Camel has its orders, tap **EXECUTE**.
-6. Aircraft fly together in one continuous motion. Forward guns may fire after each synchronized step. Then the next planning phase begins with the ring open again.
+<img src="docs/images/menu.jpg" alt="Battle picker: opponent difficulty 1-5 and 1v1 / 2v2" width="420" align="right">
 
-A gold ring is the selected Camel. A quieter green ring plus **✓** means that Camel already has an order. EXECUTE stays disabled until all surviving Camels are ordered.
+1. **Pick a battle.** Choose **1v1** (Camel vs Albatros) or **2v2**, and an opponent from **1 Easy** to **5 Ace**. You fly the Camels (C1/C2, south); the AI flies the Albatros (A1/A2, north).
+2. **Choose maneuvers by their result.** The selected Camel is surrounded by **ghost planes**: one per legal maneuver, sitting where it would end and facing its final heading. ▲ / ▼ mark climbs and dives. Tap a ghost to queue it.
+3. **Chain the turn.** A Camel flies **three maneuvers** per turn (the Albatros flies two). After each pick the ghosts fan out from the end of your path. **UNDO** drops the last one. When the queue is full, the next Camel is selected.
+4. **Set fire discipline.** **FIRE ALL** shoots at every chance. **FIRE AIMED** holds snapshots and only fires good or excellent shots, which saves ammo (you have 10 bursts).
+5. **EXECUTE.** Everyone flies at once. Guns fire after each synchronized step. Shot quality, HIT/MISS and damage callouts play out, then the next turn begins.
 
-**Camera.** By default an action camera frames all living aircraft, zooming in as they close and following them smoothly during EXECUTE. Zooming or panning yourself (MENU **+ / −**, pinch, wheel, drag) takes manual control; **FIT** hands it back to the action camera. Pan stops at the hex rim, with the south edge cleared of the planning dock. **INFO** and **MENU** collapse like briefing cards.
+<br clear="right">
 
-**Sound.** Audio starts when you pick a battle. MENU **SOUND ON/OFF** toggles it (remembered between sessions).
+| Planning: tap a ghost plane | Queue built, fire set to AIMED |
+| --- | --- |
+| ![Ghost planes around the selected Camel](docs/images/planning-ghosts.jpg) | ![Three Straight maneuvers queued with FIRE AIMED](docs/images/fire-discipline-aimed.jpg) |
 
-Play is tap-first: no hover, right-click, or keyboard required. Optional desktop shortcuts:
+![The action camera closes in as the two aircraft pass](docs/images/action-camera.jpg)
+
+### Flying tips
+
+- **Point the nose.** Fixed guns cover the nose line out to 3 hexes, plus the hexes beside the nose only at point-blank range.
+- **Pivots don't shoot.** A step where the aircraft rotates in place (the start of a hard turn) gives no shot.
+- **Speed matters.** Hard turns and climbs cost energy; level flight and dives win it back. At zero energy your options shrink fast.
+- **Altitude.** One level of difference still allows a worse shot; two levels blocks it.
+- **Don't fly off the map.** Leaving the board takes you out of the fight.
+
+### Camera, sound and controls
+
+The **action camera** frames every living aircraft and follows them during EXECUTE. Zooming or panning (MENU **+ / −**, pinch, wheel, drag) takes manual control, and **FIT** hands it back. Sound starts when you pick a battle; MENU **SOUND ON/OFF** toggles it.
+
+Play is tap-first: no hover, right-click or keyboard needed. Optional desktop shortcuts:
 
 | Key | Action |
 | --- | --- |
 | `Enter` / `Space` | EXECUTE |
 | `Backspace` / `Z` | UNDO last maneuver |
+| `A` | Toggle FIRE ALL / AIMED for the selected Camel |
 | `M` | Sound on / off |
 | `F` | Return camera to the automatic action view |
 
-Full playtest notes and checklist: [`docs/playtesting.md`](docs/playtesting.md).
+Playtest notes and checklist: [`docs/playtesting.md`](docs/playtesting.md).
 
 ### Debug and presentation layouts
 
 | Query | Effect |
 | --- | --- |
-| `?debug=1` | Debug overlay (hexes, IDs, seed, paths, arcs, AI scores, …) |
+| `?debug=1` | Debug overlay (hexes, IDs, seed, paths, arcs, AI scores...) |
 | `?aiDebug=1` | AI scores |
-| `?altDemo=1` | Presentation layout of altitude 0–4 |
-| `?combatDemo=1` | Presentation layout for combat feel |
+| `?altDemo=1` | Presentation layout of altitude 0-4 |
+| `?combatDemo=1` | Head-on layout for testing combat feel |
 
 DEBUG is also a button under **MENU**. It is not the player UI.
 
@@ -72,12 +91,12 @@ DEBUG is also a button under **MENU**. It is not the player UI.
 
 - **Board:** 28×16 odd-q hexes, flat-top. Direction `0` is North; headings increase clockwise `0–5`. Coordinates are axial `{ q, r }`.
 - **Sides:** Sopwith Camel (tighter turning, agility 3, tight turns) vs Albatros D.V (stable general-purpose, agility 2). Stats come from `packages/game-data` by `typeId` — the combat engine never special-cases `"camel"`.
-- **Maneuvers:** Straight, gentle/hard turns, climb, dive, diving banks, sideslips, and (Camel) tight turns. Paths have intermediate steps. Climb/dive change altitude and energy; hard turns cost energy.
+- **Maneuvers:** Straight, gentle/hard turns, climb, dive, diving banks, sideslips, and (Camel) tight turns. Paths have intermediate steps. Climb/dive change altitude and energy; hard turns cost energy; straight level flight regains 1 energy.
 - **Altitude** 0–4, **energy** 0–3. One altitude level of difference still allows a worse shot; two levels blocks it.
-- **Guns:** Primarily forward, 120° hex cone, range 3. Shot quality is `snapshot` \| `good` \| `excellent`. No realistic ballistics. Ammo is abstract (10 at start).
+- **Guns:** Fixed forward guns fire down a **gun lane**: the nose line out to range 3, plus the cone-edge hexes at range 1. No shot on a step where the aircraft pivots in place. Rear flexible guns (R.E.8 observer) use a full rear 120° cone. Shot quality is `snapshot` \| `good` \| `excellent`: tail aspect is rewarded and always at least good, head-on is penalized. Fire discipline per order: `any` or `aimed` (hold snapshots). Ammo is abstract (10 at start).
 - **Damage:** Component-based (`engine`, `wings`, `controls`, `pilot`), not a generic HP bar. Damage affects flight. Catastrophic hits can destroy an aircraft outright.
 - **Victory:** All enemies destroyed or off the map. Defeat is the same for Camels. A lone remaining Camel can still win.
-- **AI:** Heuristic legal-maneuver scoring in `packages/game-ai`, five difficulties. No ML or minimax.
+- **AI:** Heuristic legal-maneuver scoring in `packages/game-ai`, five difficulties. It plays by the same gun rules, avoids pointing itself at the map edge, and switches to aimed fire when low on ammo. No ML or minimax.
 - **Determinism:** Same initial `BattleState` + same seed + same orders → same result. Gameplay never uses `Math.random()`.
 
 Combat details: [`docs/combat-rules.md`](docs/combat-rules.md).

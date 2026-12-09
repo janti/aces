@@ -11,7 +11,13 @@ import {
 } from "@aces/game-core";
 import { ALBATROS_DV, SOPWITH_CAMEL, getAircraftType } from "@aces/game-data";
 import { describe, expect, it } from "vitest";
-import { chooseEnemyOrders, createAiRng, planEnemyTurn } from "./choose-enemy";
+import {
+  AI_CONSERVE_AMMO_AT,
+  aiFireDiscipline,
+  chooseEnemyOrders,
+  createAiRng,
+  planEnemyTurn,
+} from "./choose-enemy";
 import { tuningForDifficulty } from "./difficulty";
 import { scoreManeuverPath } from "./score";
 
@@ -53,16 +59,23 @@ describe("chooseEnemyOrders", () => {
       aircraft: [
         {
           ...ALBATROS,
+          // Facing open sky (north, mid-board) so edge look-ahead stays quiet.
           hex: { q: 4, r: 6 },
-          heading: 3,
+          heading: 0,
           altitude: 3,
           energy: 2,
         },
       ],
     });
     expect(chooseEnemyOrders(state)).toEqual([
-      { aircraftId: "albatros-1", maneuverIds: ["straight", "straight"] },
+      { aircraftId: "albatros-1", maneuverIds: ["straight", "straight"], fireDiscipline: "any" },
     ]);
+  });
+
+  it("switches to aimed fire discipline when ammo runs low", () => {
+    expect(aiFireDiscipline(10)).toBe("any");
+    expect(aiFireDiscipline(AI_CONSERVE_AMMO_AT)).toBe("aimed");
+    expect(aiFireDiscipline(0)).toBe("aimed");
   });
 
   it("prefers an obvious firing opportunity over irrelevant movement", () => {

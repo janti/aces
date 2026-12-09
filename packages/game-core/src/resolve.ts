@@ -15,14 +15,15 @@ import {
   evaluateFiringOpportunities,
   pickBestFiringOpportunity,
   type FiringOpportunity,
+  type ShotQuality,
 } from "./firing";
-import type { Hex } from "./hex";
+import { hexEquals, type Hex } from "./hex";
 import {
   calculateManeuverQueuePath,
   type ManeuverResult,
   type ManeuverStep,
 } from "./maneuvers";
-import { isOrderComplete, orderFor, type AircraftOrder } from "./orders";
+import { isOrderComplete, orderFor, type AircraftOrder, type FireDiscipline } from "./orders";
 import { evaluateBattle } from "./outcome";
 import type { SeededRng } from "./rng";
 import {
@@ -109,6 +110,7 @@ export function resolveTurn(
     }
 
     const resolved = applyCollisions(intended, previous, stepIndex, events);
+    const pivoting = new Set<string>();
 
     for (const aircraft of working) {
       const pose = resolved.get(aircraft.id);
@@ -126,6 +128,9 @@ export function resolveTurn(
         altitude: pose.altitude,
         energy: pose.energy,
       });
+      if (hexEquals(from.hex, pose.hex)) {
+        pivoting.add(aircraft.id);
+      }
       applyPose(aircraft, pose);
       previous.set(aircraft.id, pose);
       if (!isOnBattleBoard(aircraft.hex, next.columns, next.rows)) {
@@ -139,7 +144,7 @@ export function resolveTurn(
       }
     }
 
-    resolveFiring(working, stepIndex, events, rng, getCapabilities);
+    resolveFiring(working, stepIndex, events, rng, getCapabilities, pivoting, orders);
   }
 
   next.aircraft = working;
@@ -256,6 +261,8 @@ function resolveFiring(
   events: BattleEvent[],
   rng: SeededRng,
   getCapabilities: GetAircraftCapabilities,
+  pivoting: ReadonlySet<string>,
+  orders: readonly AircraftOrder[],
 ): void {
   const living = aircraft
     .filter((item) => !item.destroyed && !item.disengaged)
@@ -270,9 +277,17 @@ function resolveFiring(
         continue;
       }
       const best = pickBestFiringOpportunity(
-        evaluateFiringOpportunities(shooter, living, { stepIndex }, mount),
+        evaluateFiringOpportunities(
+          shooter,
+          living,
+          { stepIndex, pivoting: pivoting.has(shooter.id) },
+          mount,
+        ),
       );
       if (best === undefined) {
+        continue;
+      }
+      if (!disciplineAllows(orderFor(orders, shooter.id)?.fireDiscipline, best.quality)) {
         continue;
       }
       shots.push(best);
@@ -320,6 +335,14 @@ function resolveFiring(
       ),
     );
   }
+}
+
+/** Whether a shot of `quality` is taken under the order's fire discipline. */
+export function disciplineAllows(
+  discipline: FireDiscipline | undefined,
+  quality: ShotQuality,
+): boolean {
+  return discipline !== "aimed" || quality !== "snapshot";
 }
 
 function poseFrom(aircraft: AircraftState): ManeuverStep {

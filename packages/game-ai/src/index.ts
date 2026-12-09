@@ -2,6 +2,8 @@
  * Heuristic enemy orders. Uses game-core APIs only; no Phaser.
  */
 export {
+  aiFireDiscipline,
+  AI_CONSERVE_AMMO_AT,
   chooseEnemyOrders,
   createAiRng,
   formatAiDebug,

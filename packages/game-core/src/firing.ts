@@ -22,9 +22,16 @@ export const FIRING_TUNING = {
    * 1 = 120° forward arc (heading and heading ± 1).
    */
   arcHalfWidth: 1,
+  /**
+   * Fixed forward guns only reach the cone edge at this range; beyond it they need
+   * the target on the nose line. Keeps nose guns from acting like turrets.
+   */
+  fixedGunEdgeRange: 1,
   centerBonus: 1,
   tailBonus: 2,
   sideBonus: 1,
+  /** Head-on passes are fleeting: both pilots shoot, neither gets a clean solution. */
+  nosePenalty: 1,
   altitudePenalty: 1,
   snapshotMaxScore: 1,
   goodMaxScore: 3,
@@ -38,6 +45,11 @@ export type TargetAspect = "nose" | "side" | "tail";
 
 export interface FiringContext {
   readonly stepIndex?: number;
+  /**
+   * True when the shooter only rotated in place this step (no hex change).
+   * Fixed guns cannot be brought to bear by pivoting; flexible mounts still can.
+   */
+  readonly pivoting?: boolean;
 }
 
 export interface FiringOpportunity {
@@ -71,13 +83,25 @@ export function isInRearArc(from: Hex, heading: Direction, to: Hex): boolean {
   return isInForwardArc(from, rotateDirection(heading, 3), to);
 }
 
+/**
+ * Fixed forward guns: the nose line out to `maxRange`, plus the cone edge only at
+ * point-blank `fixedGunEdgeRange`.
+ */
+export function isInGunLane(from: Hex, heading: Direction, to: Hex): boolean {
+  if (hexEquals(from, to)) {
+    return false;
+  }
+  return isLocalGunLane(toLocalOffset(from, heading, to));
+}
+
+/** Forward mounts are fixed guns (narrow lane); rear mounts are flexible (120° cone). */
 export function isInWeaponArc(
   from: Hex,
   heading: Direction,
   to: Hex,
   arc: WeaponArc,
 ): boolean {
-  return arc === "rear" ? isInRearArc(from, heading, to) : isInForwardArc(from, heading, to);
+  return arc === "rear" ? isInRearArc(from, heading, to) : isInGunLane(from, heading, to);
 }
 
 /** Facing direction used for arc geometry (rear mounts look aft). */
@@ -98,7 +122,8 @@ export function weaponArcHexes(from: Hex, heading: Direction, arc: WeaponArc): H
     for (let r = -max; r <= max; r += 1) {
       const local = hex(q, r);
       const range = hexDistance(ORIGIN, local);
-      if (range < 1 || range > max || !isLocalForwardCone(local)) {
+      const inArc = arc === "rear" ? isLocalForwardCone(local) : isLocalGunLane(local);
+      if (range < 1 || range > max || !inArc) {
         continue;
       }
       hexes.push(hexAdd(from, rotateHex(local, face)));
@@ -113,7 +138,9 @@ export function evaluateFiringOpportunity(
   context: FiringContext = {},
   mount: WeaponMountDefinition = DEFAULT_FORWARD_MOUNT,
 ): FiringOpportunity | null {
-  void context;
+  if (context.pivoting === true && mount.kind === "forward_fixed") {
+    return null;
+  }
   if (shooter.destroyed || shooter.disengaged || target.destroyed || target.disengaged) {
     return null;
   }
@@ -202,6 +229,16 @@ function isLocalForwardCone(local: Hex): boolean {
   return local.r <= 0 && local.q + local.r <= 0;
 }
 
+function isLocalGunLane(local: Hex): boolean {
+  if (!isLocalForwardCone(local)) {
+    return false;
+  }
+  if (local.q === 0) {
+    return true;
+  }
+  return hexDistance(ORIGIN, local) <= FIRING_TUNING.fixedGunEdgeRange;
+}
+
 function isLocalRearCone(local: Hex): boolean {
   if (hexEquals(local, ORIGIN)) {
     return false;
@@ -244,9 +281,15 @@ function shotQuality(
     score += FIRING_TUNING.tailBonus;
   } else if (aspect === "side") {
     score += FIRING_TUNING.sideBonus;
+  } else {
+    score -= FIRING_TUNING.nosePenalty;
   }
   if (altitudeDelta > 0) {
     score -= FIRING_TUNING.altitudePenalty;
+  }
+  // Sitting on someone's tail is always at least a good solution.
+  if (aspect === "tail" && score <= FIRING_TUNING.snapshotMaxScore) {
+    return "good";
   }
   if (score <= FIRING_TUNING.snapshotMaxScore) {
     return "snapshot";

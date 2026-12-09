@@ -63,7 +63,8 @@ export const STRAIGHT: ManeuverDefinition = {
     { rotate: 0, forward: 1 },
   ],
   altitudeDelta: 0,
-  energyDelta: 0,
+  /** Level flight builds speed back up, so energy is a cycle rather than a one-way drain. */
+  energyDelta: 1,
   energyProfile: "standard",
   minAgility: 1,
   /** Level, non-turning path — valid reconnaissance photography pass. */

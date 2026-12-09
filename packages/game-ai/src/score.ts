@@ -5,11 +5,13 @@ import {
   evaluateBattle,
   evaluateFiringOpportunity,
   FIRING_TUNING,
+  getNeighbor,
   hexDistance,
   isOnBattleBoard,
   livingAircraft,
   type AircraftState,
   type BattleState,
+  type Direction,
   type ManeuverResult,
   type ShotQuality,
 } from "@aces/game-core";
@@ -116,14 +118,18 @@ export function scoreManeuverPath(
   let worstIncoming: ShotQuality | undefined;
   let rearExposed = false;
 
+  let lastHex = aircraft.hex;
   for (const step of path.steps) {
     if (!isOnBattleBoard(step.hex, state.columns, state.rows)) {
       break;
     }
     const pose = applyPose(aircraft, step);
+    // Mirrors resolveTurn: nose guns cannot fire on a rotate-in-place step.
+    const pivoting = step.hex.q === lastHex.q && step.hex.r === lastHex.r;
+    lastHex = step.hex;
     for (const foe of foes) {
       if (aircraft.ammo >= FIRING_TUNING.ammoPerShot) {
-        const shot = evaluateFiringOpportunity(pose, foe);
+        const shot = evaluateFiringOpportunity(pose, foe, { pivoting });
         if (shot !== null) {
           shots.push({ quality: shot.quality, range: shot.range, targetId: shot.targetId });
           if (shot.targetAspect === "tail") {
@@ -207,7 +213,7 @@ export function scoreManeuverPath(
     if (path.altitudeDelta > 0 && aircraft.altitude >= approachFoe.altitude && shots.length === 0) {
       breakdown.altitude -= tuning.climbWithoutNeed;
     }
-  } else if (path.altitudeDelta === 0 && path.energyDelta === 0) {
+  } else if (path.altitudeDelta === 0 && path.energyDelta >= 0) {
     breakdown.range += tuning.idleStable;
     if (path.maneuverId === "straight") {
       breakdown.range += tuning.idleStraight;
@@ -221,7 +227,13 @@ export function scoreManeuverPath(
   }
   if (path.energyDelta < 0 && shots.length === 0 && !behind) {
     breakdown.energy += path.energyDelta * tuning.energyWaste;
-  } else if (path.energyDelta > 0 && aircraft.energy >= 2 && shots.length === 0) {
+  } else if (
+    path.energyDelta > 0 &&
+    path.altitudeDelta < 0 &&
+    aircraft.energy >= 2 &&
+    shots.length === 0
+  ) {
+    // Trading altitude for energy you do not need; level flight regaining speed is fine.
     breakdown.energy -= tuning.energyWaste;
   }
 
@@ -234,6 +246,10 @@ export function scoreManeuverPath(
   const edge = edgeDistance(path.final.hex, state.columns, state.rows);
   if (edge >= 0 && edge <= tuning.edgeSafe) {
     breakdown.edge -= tuning.nearEdge * (tuning.edgeSafe + 1 - edge);
+  }
+  const runway = runwayAhead(path.final.hex, path.final.heading, state, tuning.edgeLookahead);
+  if (runway < tuning.edgeLookahead) {
+    breakdown.edge -= tuning.edgeHeading * (tuning.edgeLookahead - runway);
   }
 
   return finish(path, breakdown, primaryTargetId);
@@ -313,6 +329,23 @@ function isWorseIncoming(quality: ShotQuality, current: ShotQuality | undefined)
     return true;
   }
   return QUALITY_RANK[quality] > QUALITY_RANK[current];
+}
+
+/** Hexes of open board straight ahead of `heading`, up to `limit`. */
+function runwayAhead(
+  start: { q: number; r: number },
+  heading: Direction,
+  state: BattleState,
+  limit: number,
+): number {
+  let cursor = start;
+  for (let i = 0; i < limit; i += 1) {
+    cursor = getNeighbor(cursor, heading);
+    if (!isOnBattleBoard(cursor, state.columns, state.rows)) {
+      return i;
+    }
+  }
+  return limit;
 }
 
 function edgeDistance(h: { q: number; r: number }, columns: number, rows: number): number {

@@ -30,6 +30,7 @@ import {
   resolveTurn,
   type AircraftOrder,
   type AircraftState,
+  type FireDiscipline,
   type BattleEvent,
   type BattleResult,
   type BattleState,
@@ -113,7 +114,7 @@ import { applyChromeCollapsed, applyHudCollapsed, applyLayoutMode, cameraFitStra
 import { maneuverFromSwipe } from "../maneuver-gestures";
 import { listManeuverOptions, maneuverSlot, type ManeuverOption } from "../maneuver-options";
 import { paintManeuverPreview } from "../maneuver-preview";
-import { layoutManeuverSelector, maneuverRingRadii, positionManeuverSelector, renderManeuverSelector, worldToScreen } from "../maneuver-selector";
+import { ghostTapRadius, GhostChoiceView, layoutGhostChoices, pickGhostChoice } from "../maneuver-ghosts";
 import { isTacticallyNearby, pickNearestAircraft } from "../pointer-pick";
 import { PRESENTATION, prefersReducedMotion } from "../presentation-tuning";
 import {
@@ -139,7 +140,7 @@ export class BattleScene extends Scene {
   private readonly aircraftViews = new Map<string, AircraftView>();
   private selectedHex: Hex | undefined;
   private selectedAircraftId: string | undefined;
-  /** Radial chips only while explicitly open for the selected player aircraft. */
+  /** Ghost maneuver choices only while explicitly open for the selected player aircraft. */
   private maneuverPickerOpen = false;
   private terrain!: GameObjects.Graphics;
   private grassLayer: GameObjects.TileSprite | undefined;
@@ -167,8 +168,7 @@ export class BattleScene extends Scene {
   private firingReadoutEl: HTMLElement | null = null;
   private battleStatusEl: HTMLElement | null = null;
   private orderRosterEl: HTMLElement | null = null;
-  private maneuverSelectorEl: HTMLElement | null = null;
-  private lastSelectorKey = "";
+  private ghostChoices: GhostChoiceView | undefined;
   private dockPrimaryEl: HTMLElement | null = null;
   private dockOrderEl: HTMLElement | null = null;
   private undoOrderBtn: HTMLButtonElement | null = null;
@@ -179,6 +179,9 @@ export class BattleScene extends Scene {
   private debugOverlay: DebugOverlayHandles | undefined;
   private hexLabels: GameObjects.Text[] = [];
   private cameraUserAdjusted = false;
+  /** Player fire discipline per aircraft; persists across turns. */
+  private readonly fireDiscipline = new Map<string, FireDiscipline>();
+  private fireBtn: HTMLButtonElement | null = null;
   private cameraTween: Tweens.Tween | undefined;
   private panStart:
     | { x: number; y: number; scrollX: number; scrollY: number }
@@ -228,11 +231,22 @@ export class BattleScene extends Scene {
     this.firingReadoutEl = document.getElementById("firing-readout");
     this.battleStatusEl = document.getElementById("battle-status");
     this.orderRosterEl = document.getElementById("order-roster");
-    this.maneuverSelectorEl = document.getElementById("maneuver-selector");
+    // The old screen-fixed radial ring is replaced by on-map ghost choices.
+    document.getElementById("maneuver-selector")?.setAttribute("hidden", "");
+    this.ghostChoices = new GhostChoiceView(this);
     this.dockPrimaryEl = document.getElementById("dock-primary");
     this.dockOrderEl = document.getElementById("dock-order");
     const undoEl = document.getElementById("undo-order-btn");
     this.undoOrderBtn = undoEl instanceof HTMLButtonElement ? undoEl : null;
+    const fireEl = document.getElementById("fire-btn");
+    this.fireBtn = fireEl instanceof HTMLButtonElement ? fireEl : null;
+    if (this.fireBtn !== null) {
+      this.fireBtn.onclick = (event) => {
+        event.stopPropagation();
+        void this.unlockAudio();
+        this.toggleFireDiscipline();
+      };
+    }
     const executeEl = document.getElementById("execute-btn");
     this.executeBtn = executeEl instanceof HTMLButtonElement ? executeEl : null;
     const resetEl = document.getElementById("reset-btn");
@@ -351,7 +365,8 @@ export class BattleScene extends Scene {
     if (this.debugFlags.particles) {
       this.updateDebugMeta();
     }
-    this.syncManeuverSelector();
+    this.syncGhostChoices();
+    this.ghostChoices?.update(delta);
   }
 
   /** Gentle lift-and-sway so parked aircraft read as airborne, not as counters. */
@@ -586,6 +601,8 @@ export class BattleScene extends Scene {
         event.preventDefault();
         void this.unlockAudio();
         this.undoLastManeuver();
+      } else if (key === "a") {
+        this.toggleFireDiscipline();
       } else if (key === "m") {
         this.audio.setMuted(!this.audio.isMuted);
         void this.unlockAudio();
@@ -599,6 +616,53 @@ export class BattleScene extends Scene {
     this.events.once("shutdown", () => {
       window.removeEventListener("keydown", onKey);
     });
+  }
+
+  private disciplineFor(aircraftId: string): FireDiscipline {
+    return this.fireDiscipline.get(aircraftId) ?? "any";
+  }
+
+  private toggleFireDiscipline(): void {
+    const aircraft = this.selectedAircraft();
+    if (
+      aircraft === undefined ||
+      aircraft.side !== PLAYER_SIDE ||
+      aircraft.destroyed ||
+      aircraft.disengaged ||
+      this.executing
+    ) {
+      return;
+    }
+    const next: FireDiscipline = this.disciplineFor(aircraft.id) === "any" ? "aimed" : "any";
+    this.fireDiscipline.set(aircraft.id, next);
+    this.audio.play("ui");
+    this.syncFireButton();
+  }
+
+  private syncFireButton(): void {
+    const button = this.fireBtn;
+    if (button === null) {
+      return;
+    }
+    const aircraft = this.selectedAircraft();
+    const usable =
+      aircraft !== undefined &&
+      aircraft.side === PLAYER_SIDE &&
+      !aircraft.destroyed &&
+      !aircraft.disengaged &&
+      !this.executing &&
+      !this.matchFinished();
+    const aimed = aircraft !== undefined && this.disciplineFor(aircraft.id) === "aimed";
+    button.disabled = !usable;
+    button.classList.toggle("aimed", aimed);
+    button.setAttribute("aria-pressed", aimed ? "true" : "false");
+    const mode = button.querySelector("#fire-mode");
+    if (mode !== null) {
+      mode.textContent = aimed ? "AIMED" : "ALL";
+    }
+    button.title = aimed
+      ? "Aimed: hold snapshots, fire only on good shots (A)"
+      : "All: fire at every chance (A)";
   }
 
   private refreshDebugPresentation(): void {
@@ -748,6 +812,7 @@ export class BattleScene extends Scene {
           : createPrototypeBattle(this.scenario, nextBattleSeed());
     this.syncBoardGeometry();
     this.playerOrders = [];
+    this.fireDiscipline.clear();
     this.maneuverPickerOpen = false;
     this.selectPlayerAircraft();
 
@@ -778,6 +843,18 @@ export class BattleScene extends Scene {
   }
 
   private selectAt(worldX: number, worldY: number): void {
+    if (this.maneuverPickerOpen && this.ghostChoices !== undefined) {
+      const ghost = pickGhostChoice(
+        this.ghostChoices.current,
+        worldX,
+        worldY,
+        ghostTapRadius(this.cameras.main.zoom),
+      );
+      if (ghost !== undefined) {
+        this.selectManeuver(ghost.id);
+        return;
+      }
+    }
     const nearby = pickNearestAircraft(
       worldX,
       worldY,
@@ -1410,7 +1487,10 @@ export class BattleScene extends Scene {
 
     const result = resolveTurn(
       this.battle,
-      this.playerOrders,
+      this.playerOrders.map((order) => ({
+        ...order,
+        fireDiscipline: this.disciplineFor(order.aircraftId),
+      })),
       chooseEnemyOrders(this.battle, "central", createAiRng(this.battle), this.aiTuning()),
       createRng(this.battle.seed + this.battle.turn),
       getAircraftCapabilities,
@@ -1875,6 +1955,7 @@ export class BattleScene extends Scene {
   }
 
   private updateHud(): void {
+    this.syncFireButton();
     const result = evaluateBattle(this.battle, PLAYER_SIDE);
     const finished = this.matchFinished();
     document.body.classList.toggle("phase-executing", this.executing);
@@ -1953,7 +2034,7 @@ export class BattleScene extends Scene {
 
     const aircraft = this.selectedAircraft();
     this.updateDock(aircraft);
-    this.syncManeuverSelector();
+    this.syncGhostChoices();
     if (this.aircraftNameEl === null || this.aircraftStatsEl === null) {
       return;
     }
@@ -1988,8 +2069,8 @@ export class BattleScene extends Scene {
         this.maneuverPreviewEl.textContent =
           aircraft.side === PLAYER_SIDE
             ? this.maneuverPickerOpen
-              ? `Pick next maneuver (${String(this.maneuversPerTurnFor(aircraft))} this turn)`
-              : `Tap aircraft again to queue (${String(this.maneuversPerTurnFor(aircraft))} this turn)`
+              ? `Tap a ghost plane to pick the next maneuver (${String(this.maneuversPerTurnFor(aircraft))} this turn)`
+              : `Tap your aircraft to show maneuvers (${String(this.maneuversPerTurnFor(aircraft))} this turn)`
             : "";
       } else {
         this.maneuverPreviewEl.textContent = renderQueuePreviewCopy(
@@ -2048,74 +2129,45 @@ export class BattleScene extends Scene {
     this.dockOrderEl.textContent = renderDockOrder(formatManeuverQueueSlots(ids, slots), undefined);
   }
 
-  private syncManeuverSelector(): void {
-    if (this.maneuverSelectorEl === null) {
+  /** Show every legal next maneuver as a tappable ghost at its end pose. */
+  private syncGhostChoices(): void {
+    const view = this.ghostChoices;
+    if (view === undefined) {
       return;
     }
     const aircraft = this.selectedAircraft();
-    const show =
-      this.maneuverPickerOpen &&
-      aircraft !== undefined &&
-      this.canOpenManeuverPicker(aircraft);
-    // Legal options only — blocked chips cluttered the map without helping.
-    const options = show
-      ? this.playerManeuverOptions().filter((option) => option.blocked === undefined)
-      : [];
-    if (!show || aircraft === undefined || options.length === 0) {
-      this.lastSelectorKey = "";
-      this.maneuverSelectorEl.replaceChildren();
-      this.maneuverSelectorEl.hidden = true;
+    if (
+      !this.maneuverPickerOpen ||
+      aircraft === undefined ||
+      !this.canOpenManeuverPicker(aircraft)
+    ) {
+      view.hide();
       return;
     }
-    const cam = this.cameras.main;
+    const options = this.playerManeuverOptions().filter(
+      (option) => option.blocked === undefined && option.result !== undefined,
+    );
+    if (options.length === 0) {
+      view.hide();
+      return;
+    }
     const queued = orderFor(this.playerOrders, aircraft.id)?.maneuverIds ?? [];
-    const anchor = this.poseAfterQueue(aircraft, queued) ?? aircraft;
-    const world = hexToPixel(anchor.hex, HEX_SIZE);
-    const canvas = this.sys.game.canvas.getBoundingClientRect();
-    const origin = worldToScreen(
-      world.x,
-      world.y,
-      cam.scrollX,
-      cam.scrollY,
-      cam.zoom,
-      cam.width,
-      cam.height,
-      canvas.left + cam.x,
-      canvas.top + cam.y,
-    );
-    const view = this.aircraftViews.get(aircraft.id);
-    const radii = maneuverRingRadii(
-      anchor === aircraft
-        ? (view?.visualScale ?? spriteScaleForAltitude(aircraft.altitude))
-        : spriteScaleForAltitude(anchor.altitude),
-      cam.zoom,
-    );
-    const layout = layoutManeuverSelector(
-      origin,
-      options.map((option) => option.definition.id),
-      radii.innerRadius,
-      radii.outerRadius,
-    );
-    const queuedCount = orderManeuverCount(orderFor(this.playerOrders, aircraft.id));
-    const key = `${aircraft.id}|${String(queuedCount)}|${options
+    const zoom = this.cameras.main.zoom;
+    const key = `${aircraft.id}|${queued.join(",")}|${options
       .map((option) => option.definition.id)
-      .join(",")}|open`;
-    if (key !== this.lastSelectorKey) {
-      this.lastSelectorKey = key;
-      renderManeuverSelector(
-        this.maneuverSelectorEl,
-        options,
-        layout,
-        undefined,
-        (id) => {
-          this.selectManeuver(id);
-        },
-        this.executing,
-      );
+      .join(",")}|${String(Math.round(zoom * 16))}`;
+    if (key === this.lastGhostKey) {
       return;
     }
-    positionManeuverSelector(this.maneuverSelectorEl, layout);
+    this.lastGhostKey = key;
+    const anchor = this.poseAfterQueue(aircraft, queued) ?? aircraft;
+    const inputs = options.flatMap((option) =>
+      option.result === undefined ? [] : [{ id: option.definition.id, result: option.result }],
+    );
+    view.show(key, layoutGhostChoices(anchor, inputs), aircraft.typeId, zoom);
   }
+
+  private lastGhostKey = "";
 
   private overviewZoom(): number {
     const { width, height } = this.scale;

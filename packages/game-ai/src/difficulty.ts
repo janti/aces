@@ -47,6 +47,8 @@ export function tuningForDifficulty(level: AiDifficulty): AiTuning {
     openDistance: mix(4, AI_TUNING.openDistance, 12, level),
     nearEdge: mix(16, AI_TUNING.nearEdge, 36, level),
     edgeSafe: AI_TUNING.edgeSafe,
+    edgeHeading: mix(10, AI_TUNING.edgeHeading, 30, level),
+    edgeLookahead: AI_TUNING.edgeLookahead,
     leaveBoard: AI_TUNING.leaveBoard,
     loseMatch: AI_TUNING.loseMatch,
     winMatch: AI_TUNING.winMatch,

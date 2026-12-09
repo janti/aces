@@ -8,6 +8,7 @@ import {
   type AircraftOrder,
   type AircraftState,
   type BattleState,
+  type FireDiscipline,
   type ManeuverPose,
   type SeededRng,
   type Side,
@@ -60,7 +61,11 @@ export function planEnemyTurn(
     if (decision === undefined) {
       continue;
     }
-    orders.push({ aircraftId: aircraft.id, maneuverIds: decision.chosenManeuverIds });
+    orders.push({
+      aircraftId: aircraft.id,
+      maneuverIds: decision.chosenManeuverIds,
+      fireDiscipline: aiFireDiscipline(aircraft.ammo),
+    });
     debug.push(decision);
     if (decision.primaryTargetId !== undefined) {
       claimedTargetIds.add(decision.primaryTargetId);
@@ -217,4 +222,11 @@ function formatBreakdown(candidate: ScoredManeuver): string {
     `style:${String(breakdown.style)}`,
     `outcome:${String(breakdown.outcome)}`,
   ].join(" ");
+}
+
+/** AI holds snapshot fire once ammo is at or below this. */
+export const AI_CONSERVE_AMMO_AT = 4;
+
+export function aiFireDiscipline(ammo: number): FireDiscipline {
+  return ammo <= AI_CONSERVE_AMMO_AT ? "aimed" : "any";
 }

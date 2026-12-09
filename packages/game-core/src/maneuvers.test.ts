@@ -45,12 +45,12 @@ function plane(overrides: Partial<Parameters<typeof createAircraft>[0]> = {}) {
 }
 
 describe("straight movement", () => {
-  it("moves two hexes forward without turning", () => {
+  it("moves two hexes forward without turning and regains energy", () => {
     const aircraft = plane({ heading: 0 });
     const path = calculateManeuverPath(aircraft, STRAIGHT, CAMEL_AGILITY);
     expect(path?.steps).toHaveLength(2);
     expect(path?.steps[0]).toMatchObject({ hex: hex(0, -1), heading: 0, altitude: 2, energy: 2 });
-    expect(path?.final).toMatchObject({ hex: hex(0, -2), heading: 0, altitude: 2, energy: 2 });
+    expect(path?.final).toMatchObject({ hex: hex(0, -2), heading: 0, altitude: 2, energy: 3 });
   });
 
   it("advances two hexes along every heading and keeps that heading", () => {

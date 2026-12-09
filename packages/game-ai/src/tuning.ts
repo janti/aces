@@ -17,6 +17,8 @@ export interface AiTuning {
   openDistance: number;
   nearEdge: number;
   edgeSafe: number;
+  edgeHeading: number;
+  edgeLookahead: number;
   leaveBoard: number;
   loseMatch: number;
   winMatch: number;
@@ -46,10 +48,10 @@ export const AI_TUNING = {
   /** Closer shots are better (maxRange − range). */
   closeRangePerHex: 8,
   /** Shooter is in the target's rear cone. */
-  behind: 28,
+  behind: 45,
   /** Closing hexes that are still outside useful firing range. */
-  approachPerHex: 5,
-  inRange: 10,
+  approachPerHex: 10,
+  inRange: 20,
   altitudeMatch: 8,
   altitudeMismatch: 7,
   diveWithoutBenefit: 14,
@@ -68,6 +70,12 @@ export const AI_TUNING = {
   nearEdge: 28,
   /** How close to the rim still counts as "near the edge". */
   edgeSafe: 2,
+  /**
+   * Penalty per hex of shortfall when flying on from the final heading would leave
+   * the board within `edgeLookahead` hexes. Stops the AI boxing itself in against the rim.
+   */
+  edgeHeading: 22,
+  edgeLookahead: 4,
   /** Always applied when any step leaves the board. */
   leaveBoard: 800,
   loseMatch: 900,

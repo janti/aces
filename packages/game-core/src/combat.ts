@@ -13,8 +13,8 @@ import { clampComponentDamage } from "./tuning";
 export const DAMAGE_TUNING = {
   hitChance: {
     snapshot: 0.35,
-    good: 0.55,
-    excellent: 0.8,
+    good: 0.65,
+    excellent: 0.85,
   },
   damageAmount: {
     snapshot: 1,
@@ -23,8 +23,8 @@ export const DAMAGE_TUNING = {
   },
   catastrophicChance: {
     snapshot: 0,
-    good: 0.02,
-    excellent: 0.08,
+    good: 0.05,
+    excellent: 0.15,
   },
   engineEnergyPenaltyLevel: 1,
   engineClimbBlockLevel: 2,

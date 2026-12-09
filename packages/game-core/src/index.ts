@@ -106,12 +106,13 @@ export { createRng, createSequenceRng } from "./rng";
 export type { SeededRng } from "./rng";
 
 export {
+  FIRE_DISCIPLINES,
   isOrderComplete,
   orderFor,
   orderManeuverCount,
   singleManeuverOrder,
 } from "./orders";
-export type { AircraftOrder } from "./orders";
+export type { AircraftOrder, FireDiscipline } from "./orders";
 
 export type {
   BattleEvent,
@@ -126,6 +127,7 @@ export type {
 } from "./events";
 
 export {
+  disciplineAllows,
   hasCompleteOrders,
   resolveTurn,
 } from "./resolve";
@@ -157,6 +159,7 @@ export {
   evaluateFiringOpportunity,
   firingArcHexes,
   isInForwardArc,
+  isInGunLane,
   isInRearArc,
   isInWeaponArc,
   pickBestFiringOpportunity,

@@ -8,7 +8,7 @@ Players select a **maneuver**, never a destination hex. A maneuver is a relative
 
 | Maneuver     | Path                                      | Altitude | Energy                         |
 | ------------ | ----------------------------------------- | -------- | ------------------------------ |
-| Straight     | forward, forward                          | 0        | 0                              |
+| Straight     | forward, forward                          | 0        | +1 (level flight regains speed) |
 | Gentle Left  | forward, rotate −1, forward               | 0        | 0                              |
 | Gentle Right | forward, rotate +1, forward               | 0        | 0                              |
 | Hard Left    | rotate −1, forward, rotate −1             | 0        | −1 if agility ≥ 3, else −2     |
@@ -39,7 +39,7 @@ Mounts are data on the aircraft type (`weaponMounts`):
 
 | Kind | Arc | Ammo pool | Notes |
 |------|-----|-----------|--------|
-| `forward_fixed` | forward 120° cone | `ammo` | Default fighter guns |
+| `forward_fixed` | forward gun lane (see below) | `ammo` | Default fighter guns; silent on rotate-in-place steps |
 | `rear_flexible` | rear 120° cone (heading + 3) | `rearAmmo` | Requires conscious observer |
 
 Each living mount may fire once per synchronized movement step (best target per mount). `FireEvent` includes `weaponMountId` and `arc`. Observer damage ≥ 2 (`OBSERVER_INCAPACITATE_LEVEL`) silences rear mounts; the aircraft is not destroyed by observer hits alone. Fighters omit `observer` from `damageComponents` so random hits never land on a missing crew station.
@@ -64,11 +64,22 @@ Events are serializable game-space records (`turn-started`, `move`, `fire`, `hit
 
 After **every** synchronized movement step, `resolveTurn` updates poses, then evaluates `evaluateFiringOpportunity` and emits `FireEvent`s. A target that only crosses the arc mid-maneuver still generates a shot, even if it is outside the arc at the final pose.
 
-WW1 fighters fire primarily forward. The prototype arc is a **120° hex cone**: heading and heading ± 1. After rotating the target offset so the shooter faces North, a hex is in arc when `r <= 0` and `q + r <= 0`. Maximum range is `FIRING_TUNING.maxRange` (3). Same hex is never a shot.
+WW1 fighter guns are fixed and fire along the nose. After rotating the target offset so the shooter faces North, the outer **120° hex cone** is `r <= 0` and `q + r <= 0`. Fixed forward guns (`forward_fixed`) only use a **gun lane** inside it (`isInGunLane`):
+
+- the nose line (`q === 0`) out to `FIRING_TUNING.maxRange` (3), plus
+- the two cone-edge hexes at range `fixedGunEdgeRange` (1).
+
+That is 3 + 2 = 5 hexes. A target two or three hexes away off the nose line is not a shot: you have to point the aircraft at it. Flexible rear guns (`rear_flexible`) keep the full rear 120° cone. Same hex is never a shot.
+
+**No firing while pivoting.** A synchronized step where the aircraft rotates in place (same hex before and after, e.g. the first step of a hard turn) gives fixed forward guns no opportunity (`FiringContext.pivoting`). Rear flexible guns may still fire.
 
 Altitude: same altitude is normal; difference 1 is allowed with a quality penalty; difference greater than 1 is not a shot.
 
 Shot quality is `snapshot` | `good` | `excellent` from range, whether the target is on the heading line (`center`) or on the cone edge (`edge`), target aspect (`tail` / `side` / `nose`), and altitude penalty. No ballistics.
+
+Score = `(maxRange − range)` + center bonus 1 + aspect (tail +2, side +1, **nose −1**) − altitude penalty 1. Score ≤ 1 is a snapshot, ≤ 3 good, otherwise excellent. **A tail shot is always at least `good`**, and a head-on pass is usually only a snapshot: getting behind the enemy is what the game rewards.
+
+**Fire discipline.** `AircraftOrder.fireDiscipline` is `"any"` (default, fire at every opportunity) or `"aimed"` (hold fire on snapshots, only fire good/excellent shots). A held snapshot emits no `FireEvent` and spends no ammo (`disciplineAllows`). The player toggles it per aircraft with the **FIRE ALL / AIMED** button; the AI switches to `"aimed"` at `AI_CONSERVE_AMMO_AT` (4) ammo or less.
 
 Ammo is abstract. Milestone 1 fighters start with `maxAmmo` 10. Each shot consumes `FIRING_TUNING.ammoPerShot`. Insufficient ammo means no shot. Individual bullets are not modeled.
 
@@ -95,8 +106,8 @@ If a living aircraft's hex is off the 28×16 odd-q board after a step, it **dise
 | Quality    | Hit chance | Damage amount | Catastrophic chance |
 | ---------- | ---------- | ------------- | ------------------- |
 | snapshot   | 0.35       | 1             | 0                   |
-| good       | 0.55       | 1             | 0.02                |
-| excellent  | 0.80       | 2             | 0.08                |
+| good       | 0.65       | 1             | 0.05                |
+| excellent  | 0.85       | 2             | 0.15                |
 
 The player HUD shows shot quality, HIT/MISS, and component names. It does not show these raw probabilities.
 
@@ -129,7 +140,7 @@ For each living enemy aircraft the heuristic:
 
 1. lists legal maneuvers from game-core and greedily fills a `maneuversPerTurn` queue (best first, then best from the simulated pose, …)
 2. simulates each path (`calculateManeuverPath`)
-3. scores mid-path firing (`evaluateFiringOpportunity`), getting behind, range, altitude, energy, incoming shots, path style, and board-edge risk
+3. scores mid-path firing (`evaluateFiringOpportunity`, honouring the gun lane and no-fire-while-pivoting rule), getting behind, range, altitude, energy, incoming shots, path style, and board-edge risk — including a heading look-ahead (`edgeHeading`, `edgeLookahead`) that penalises ending a queue pointed at a nearby map edge
 4. uses `evaluateBattle` on the resulting pose (leaving the map is a loss for that aircraft, even if a teammate remains)
 5. picks among scores within `scoreTolerance` using a seeded RNG (`state.seed + turn`)
 

@@ -185,6 +185,7 @@ button {
 #camera-controls button,
 #hud-toggle,
 #chrome-toggle,
+#fire-btn,
 #undo-order-btn,
 #execute-btn,
 #scenario-picker-actions button,
@@ -305,6 +306,7 @@ button {
   line-height: 1;
 }
 
+#fire-btn,
 #undo-order-btn,
 #execute-btn {
   flex: 0 0 auto;
@@ -323,8 +325,37 @@ button {
   border: 1px solid #c4a35a;
 }
 
-#undo-order-btn:disabled {
+#undo-order-btn:disabled,
+#fire-btn:disabled {
   opacity: 0.45;
+}
+
+/* Fire discipline: ALL = shoot at every chance, AIMED = hold snapshots, save ammo. */
+#fire-btn {
+  min-width: 72px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  background: rgb(46 42 32 / 92%);
+  color: #efe6d2;
+  font-size: 12px;
+}
+
+#fire-mode {
+  font-size: 15px;
+  letter-spacing: 0.06em;
+  color: #e8c97a;
+}
+
+#fire-btn.aimed {
+  background: #5a3a2a;
+  border-color: #e8a060;
+}
+
+#fire-btn.aimed #fire-mode {
+  color: #ffd7a0;
 }
 
 #execute-btn {
