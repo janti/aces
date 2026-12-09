@@ -233,10 +233,13 @@ def copy_audio() -> None:
             dest.write_bytes(source.read_bytes())
 
 
-def main(aircraft_only: bool = False) -> None:
+def main(aircraft_only: bool = False, legacy_aircraft: bool = False) -> None:
     ensure_dirs()
-    process_camel()
-    process_albatros()
+    # Runtime aircraft sprites are now original art from generate-aircraft-art.py.
+    # The old Wikimedia 3-view crops are only rebuilt on request (--legacy-aircraft).
+    if legacy_aircraft:
+        process_camel()
+        process_albatros()
     if not aircraft_only:
         tile_to_512(SRC / "battlefield" / "oga-grass34.png", OUT_MAP / "grass.jpg", saturate=0.38, contrast=0.82, blur=0.8)
         tile_to_512(SRC / "battlefield" / "oga-dirt9.png", OUT_MAP / "dirt.jpg", saturate=0.5, contrast=0.88, blur=0.4)
@@ -252,4 +255,4 @@ def main(aircraft_only: bool = False) -> None:
 if __name__ == "__main__":
     import sys
 
-    main(aircraft_only="--aircraft" in sys.argv)
+    main(aircraft_only="--aircraft" in sys.argv, legacy_aircraft="--legacy-aircraft" in sys.argv)

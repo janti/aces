@@ -67,6 +67,8 @@ export function drawBattlefield(
   debug: BattlefieldDebug | boolean = {},
   textured = false,
   board: BattlefieldBoardSize = { columns: BOARD_COLUMNS, rows: BOARD_ROWS },
+  /** The scene painted the terrain itself (terrain-painter); only draw the grid and debug layers. */
+  painted = false,
 ): void {
   const flags: BattlefieldDebug = typeof debug === "boolean" ? { grid: debug } : debug;
   terrain.clear();
@@ -79,20 +81,22 @@ export function drawBattlefield(
   const northY = rowCenterY(front.northTrench);
   const southY = rowCenterY(front.southTrench);
 
-  if (!textured) {
-    terrain.fillStyle(FIELD[0] ?? 0x6a734c, 1);
-    terrain.fillRect(frame.minX, frame.minY, frame.maxX - frame.minX, frame.maxY - frame.minY);
-  }
+  if (!painted) {
+    if (!textured) {
+      terrain.fillStyle(FIELD[0] ?? 0x6a734c, 1);
+      terrain.fillRect(frame.minX, frame.minY, frame.maxX - frame.minX, frame.maxY - frame.minY);
+    }
 
-  paintFieldPatches(terrain, frame, northY, southY, rng);
-  paintForestPatches(terrain, frame, northY, southY, rng);
-  paintVillages(terrain, hexes, seed);
-  paintRoads(terrain, hexes, seed);
-  paintNoMansBand(terrain, frame, northY, southY, seed, rng, textured);
-  paintTrenchSystem(terrain, frame, northY, "north", seed, rng);
-  paintTrenchSystem(terrain, frame, southY, "south", seed, rng);
-  paintBarbedWire(terrain, frame, northY, southY, seed);
-  paintCraterClusters(terrain, frame, northY, southY, rng);
+    paintFieldPatches(terrain, frame, northY, southY, rng);
+    paintForestPatches(terrain, frame, northY, southY, rng);
+    paintVillages(terrain, hexes, seed);
+    paintRoads(terrain, hexes, seed);
+    paintNoMansBand(terrain, frame, northY, southY, seed, rng, textured);
+    paintTrenchSystem(terrain, frame, northY, "north", seed, rng);
+    paintTrenchSystem(terrain, frame, southY, "south", seed, rng);
+    paintBarbedWire(terrain, frame, northY, southY, seed);
+    paintCraterClusters(terrain, frame, northY, southY, rng);
+  }
 
   if (flags.terrain === true) {
     paintTerrainRegionDebug(terrain, frame, northY, southY);
@@ -111,6 +115,9 @@ export function drawBattlefield(
     strokeHex(terrain, h, stroke, strokeWidth, strokeAlpha, playable);
   }
 
+  if (painted) {
+    return;
+  }
   haze.fillStyle(HAZE, 0.06);
   for (const h of hexes) {
     if (hashVisual(seed, h.q, h.r, 91) % 6 === 0) {
@@ -143,7 +150,14 @@ function paintFieldPatches(
     const color = FIELD[rng.nextInt(FIELD.length)] ?? FIELD[0];
     graphics.fillStyle(color, 0.55);
     graphics.fillTriangle(x - w * 0.5, y, x + w * 0.15, y - h * 0.45, x + w * 0.55, y + h * 0.2);
-    graphics.fillTriangle(x - w * 0.4, y + h * 0.15, x + w * 0.5, y - h * 0.1, x + w * 0.1, y + h * 0.5);
+    graphics.fillTriangle(
+      x - w * 0.4,
+      y + h * 0.15,
+      x + w * 0.5,
+      y - h * 0.1,
+      x + w * 0.1,
+      y + h * 0.5,
+    );
   }
 }
 
@@ -397,7 +411,12 @@ function paintNoMansBand(
   rng: ReturnType<typeof createVisualRng>,
   textured: boolean,
 ): void {
-  fillClosedPolygon(graphics, noMansLandPolygon(frame, northY, southY, seed), NOMAN, textured ? 0.18 : 0.5);
+  fillClosedPolygon(
+    graphics,
+    noMansLandPolygon(frame, northY, southY, seed),
+    NOMAN,
+    textured ? 0.18 : 0.5,
+  );
   graphics.fillStyle(CRATER, 0.45);
   const overshoot = PRESENTATION.terrain.nmlOvershoot;
   for (let i = 0; i < 40; i += 1) {
@@ -408,7 +427,9 @@ function paintNoMansBand(
         ? windingY(x, northY, seed, 0.2) - rng.next() * overshoot
         : windingY(x, southY, seed, 2.2) + rng.next() * overshoot;
     const onFront = rng.next() < 0.55;
-    const cy = onFront ? windingY(x, (northY + southY) / 2, seed, rng.next()) + (rng.next() - 0.5) * 22 : y;
+    const cy = onFront
+      ? windingY(x, (northY + southY) / 2, seed, rng.next()) + (rng.next() - 0.5) * 22
+      : y;
     graphics.fillCircle(x, cy, 3 + rng.next() * 9);
   }
 }
@@ -486,7 +507,11 @@ function paintCraterClusters(
     const n = 4 + rng.nextInt(6);
     for (let i = 0; i < n; i += 1) {
       graphics.fillStyle(CRATER, 0.35 + rng.next() * 0.4);
-      graphics.fillCircle(x + (rng.next() - 0.5) * 46, y + (rng.next() - 0.5) * 28, 4 + rng.next() * 11);
+      graphics.fillCircle(
+        x + (rng.next() - 0.5) * 46,
+        y + (rng.next() - 0.5) * 28,
+        4 + rng.next() * 11,
+      );
     }
   }
 }
@@ -594,7 +619,10 @@ export function roadHexesBySide(
   return { north, south };
 }
 
-export function frontSideOfHex(h: Hex, boardRows: number = BOARD_ROWS): "north" | "south" | "front" {
+export function frontSideOfHex(
+  h: Hex,
+  boardRows: number = BOARD_ROWS,
+): "north" | "south" | "front" {
   const { row } = axialToOddQOffset(h);
   const front = frontLineRows(boardRows);
   if (row < front.northTrench) {
@@ -678,7 +706,10 @@ function roadInBand(
   if (rear === undefined || front === undefined || (rear.q === front.q && rear.r === front.r)) {
     return undefined;
   }
-  const village = nearestIn(villages.filter((h) => poolIncludes(pool, h)), rear);
+  const village = nearestIn(
+    villages.filter((h) => poolIncludes(pool, h)),
+    rear,
+  );
   const waypoints: Hex[] = [rear];
   if (village !== undefined && !sameHex(village, rear) && !sameHex(village, front)) {
     waypoints.push(village);
@@ -735,4 +766,3 @@ function poolIncludes(pool: readonly Hex[], h: Hex): boolean {
 function sameHex(a: Hex, b: Hex): boolean {
   return a.q === b.q && a.r === b.r;
 }
-

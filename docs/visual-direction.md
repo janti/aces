@@ -8,7 +8,7 @@ The 28×16 hex board is painted as a muted Western Front map. Countryside contin
 
 ## Aircraft
 
-Camel and Albatros use cropped Wikimedia 3-view plan drawings as 256px top-down sprites (`camel-top.png`, `albatros-top.png`), looked up by `typeId` in `aircraft-visual-registry.ts`. Wrecks and unknown types fall back to original vector art in `aircraft-art.ts`. Sprites are oversized vs the ground for readability. Heading is the sprite rotation (nose on +X in the texture). Selection is a non-rotating ring. Ordered Camels use a quieter green ring plus a map-level **✓**.
+Camel and Albatros use original 512px top-down sprites drawn in code by `scripts/generate-aircraft-art.py` (`camel-top.png`, `albatros-top.png`), looked up by `typeId` in `aircraft-visual-registry.ts`. The Camel is PC10 khaki with roundels, cowling and twin Vickers; the Albatros has camouflaged wings, a varnished plywood fuselage and crosses. Edit the script and rerun it to change them. Wrecks and unknown types fall back to original vector art in `aircraft-art.ts`. Sprites are oversized vs the ground for readability. Heading is the sprite rotation (nose on +X in the texture). Selection is a non-rotating ring. Ordered Camels use a quieter green ring plus a map-level **✓**.
 
 ## Altitude
 
@@ -52,3 +52,7 @@ All presentation numbers live in `apps/web/src/presentation-tuning.ts`.
 ## Debug
 
 DEBUG / `?debug=1` still shows hexes, IDs, heading, ALT, visual SCALE, energy, paths, arcs, step, seed, AI. Extra flags: presentation seed, front paths, terrain regions, particle counts. `?altDemo=1` and `?combatDemo=1` (also buttons in the debug panel) open presentation-only layouts. They do not change combat probabilities.
+
+## Painted terrain
+
+`apps/web/src/terrain-painter.ts` paints the whole battlefield into one canvas texture per battle (seeded by `presentationSeed`, never combat RNG): a muted farmland patchwork with hedgerows and woods, roads with villages that turn to rubble near the front, a churned mud band with shell holes (some flooded) over no-man's-land, zigzag fire trenches with sandbag parapets, support and communication trenches, and barbed wire with pickets. Fields fade toward mud as they near the line. The canvas covers the board plus a margin and stays within a 4096 px / 7 MP budget (`terrainScale`); past it the camera background matches the vignetted edge. The older tile layers and vector paint in `battlefield.ts` remain as a fallback; the hex grid and debug overlays are still drawn there.

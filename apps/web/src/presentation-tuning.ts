@@ -24,7 +24,7 @@ export const PRESENTATION = {
     /** Screen-pixel radius so high-altitude aircraft stay tappable. */
     minRadiusPx: 44,
   },
-  aircraftBaseScale: 1.32,
+  aircraftBaseScale: 1.5,
   /** Mild warm lift so top-down PNGs read against muddy terrain. */
   portraitTint: 0xfff0d0,
   relativeAltitude: {

@@ -128,9 +128,9 @@ See [`docs/architecture.md`](docs/architecture.md) and [`docs/PROJECT_RULES.md`]
 
 ## Presentation (Milestone 1.5)
 
-The board is a muted Western Front map: tiled grass/dirt, winding trench belts, no-man's-land with a Loos–Hulluch aerial wash, craters, wire, villages, and supply roads. Terrain is cosmetic. Camels spawn south of the front facing north; Albatros spawn north facing south.
+The board is a painted Western Front map (`apps/web/src/terrain-painter.ts`): a farmland patchwork with hedgerows and woods, roads and villages that turn to rubble near the line, a cratered no-man's-land with flooded shell holes, zigzag trenches with sandbag parapets, communication trenches and barbed wire. Terrain is cosmetic. Camels spawn south of the front facing north; Albatros spawn north facing south.
 
-Aircraft use cropped Wikimedia plan-views (`camel-top.png`, `albatros-top.png`); wrecks fall back to vector silhouettes. Higher altitude draws **smaller**, and parked aircraft bob gently so they read as airborne. Drifting cloud shadows and a soft lens vignette add depth to the map.
+Aircraft are original top-down sprites drawn in code by `scripts/generate-aircraft-art.py` (`camel-top.png`, `albatros-top.png`); wrecks fall back to vector silhouettes. Higher altitude draws **smaller**, and parked aircraft bob gently so they read as airborne. Drifting cloud shadows and a soft lens vignette add depth to the map.
 
 Combat playback (`apps/web/src/combat-effects.ts`) uses short-lived, self-animating effects: flickering muzzle flash, glowing tracer rounds that fly from shooter to target, sparks and spinning debris on hits, a fireball and shock ring on destruction, plus shot-quality callouts and engine-driven smoke.
 
@@ -139,9 +139,9 @@ Audio (`apps/web/src/audio.ts`) runs on a single Web Audio graph (master bus →
 Visual direction: [`docs/visual-direction.md`](docs/visual-direction.md).  
 Asset sources and licenses: [`docs/assets-and-licenses.md`](docs/assets-and-licenses.md).
 
-Aircraft sprites are **CC BY-SA** (adapted 3-views). Terrain tiles are CC0; the Loos–Hulluch aerial is public domain. In-game INFO credits: “Aircraft: NiD.29 (CC BY-SA 4.0) · Serge Desmet (CC BY-SA 3.0).”
+Aircraft sprites and the painted terrain are original work in this repo. The fallback terrain tiles are CC0 and the Loos–Hulluch aerial is public domain.
 
-Regenerate processed runtime files with `python scripts/process-m15-assets.py`. Originals live in `apps/web/asset-sources/` (not served by Vite). Runtime files are under `apps/web/public/assets/`.
+Regenerate the aircraft sprites with `python scripts/generate-aircraft-art.py`, and the other processed runtime files with `python scripts/process-m15-assets.py`. Originals live in `apps/web/asset-sources/` (not served by Vite). Runtime files are under `apps/web/public/assets/`.
 
 ## Stack
 

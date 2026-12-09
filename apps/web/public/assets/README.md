@@ -4,7 +4,7 @@ Runtime files for Milestone 1.5. Vite serves this folder as `/assets/…`. Do no
 
 ```
 apps/web/public/assets/
-  aircraft/      camel-top.png, albatros-top.png
+  aircraft/      camel-top.png, albatros-top.png (original, scripts/generate-aircraft-art.py)
   battlefield/   grass.jpg, dirt.jpg, mud.jpg, nml-reference.jpg
   audio/         gun-vintage.mp3, engine-loop.mp3
   effects/       unused in M1.5 (procedural VFX)
