@@ -5,7 +5,8 @@ export {
   aircraftHasTag,
   getAircraftCapabilities,
   getAircraftType,
+  getDuelProfile,
   listAircraftTypes,
 } from "./aircraft";
 
-export type { AircraftTypeDefinition } from "./aircraft";
+export type { AircraftTypeDefinition, DuelTraits } from "./aircraft";

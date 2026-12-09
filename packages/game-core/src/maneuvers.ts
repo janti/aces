@@ -228,6 +228,35 @@ export const TIGHT_RIGHT: ManeuverDefinition = {
   minAgility: 3,
 };
 
+/** Three hexes dead ahead: a fast, stable type running in a straight line (duel profiles). */
+export const FULL_THROTTLE: ManeuverDefinition = {
+  id: "full-throttle",
+  name: "Full Throttle",
+  primitives: [
+    { rotate: 0, forward: 1 },
+    { rotate: 0, forward: 1 },
+    { rotate: 0, forward: 1 },
+  ],
+  altitudeDelta: 0,
+  energyDelta: 0,
+  energyProfile: "standard",
+  minAgility: 1,
+};
+
+/** Half loop and roll out: one hex on, reversed heading, one level higher (duel profiles). */
+export const IMMELMANN: ManeuverDefinition = {
+  id: "immelmann",
+  name: "Immelmann",
+  primitives: [
+    { rotate: 0, forward: 1 },
+    { rotate: 3, forward: 0 },
+  ],
+  altitudeDelta: 1,
+  energyDelta: -2,
+  energyProfile: "standard",
+  minAgility: 1,
+};
+
 export const PROTOTYPE_MANEUVERS: readonly ManeuverDefinition[] = [
   STRAIGHT,
   GENTLE_LEFT,
@@ -242,6 +271,8 @@ export const PROTOTYPE_MANEUVERS: readonly ManeuverDefinition[] = [
   SLIP_RIGHT,
   TIGHT_LEFT,
   TIGHT_RIGHT,
+  FULL_THROTTLE,
+  IMMELMANN,
 ];
 
 export const PROTOTYPE_MANEUVER_IDS: readonly string[] = PROTOTYPE_MANEUVERS.map(

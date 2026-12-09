@@ -62,10 +62,12 @@ export {
   BANK_RIGHT_DIVE,
   CLIMB,
   DIVE,
+  FULL_THROTTLE,
   GENTLE_LEFT,
   GENTLE_RIGHT,
   HARD_LEFT,
   HARD_RIGHT,
+  IMMELMANN,
   MANEUVER_TUNING,
   PROTOTYPE_MANEUVERS,
   PROTOTYPE_MANEUVER_IDS,
@@ -248,3 +250,25 @@ export type {
   TerritoryBand,
   TerritoryIndex,
 } from "./territory";
+
+export {
+  DUEL_TUNING,
+  activeDuelAircraftId,
+  applyDuelMove,
+  cloneDuelState,
+  createDuel,
+  duelActivationOrder,
+  duelGunLaneHexes,
+  duelInitiative,
+  duelMoveOptions,
+  duelShots,
+  isInDuelGunLane,
+} from "./duel";
+export type {
+  DuelMoveOption,
+  DuelMoveResult,
+  DuelProfile,
+  DuelShot,
+  DuelState,
+  GetDuelProfile,
+} from "./duel";

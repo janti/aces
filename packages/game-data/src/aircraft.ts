@@ -6,6 +6,7 @@ import {
   DAMAGE_COMPONENTS,
   type AircraftCapabilities,
   type DamageComponent,
+  type DuelProfile,
   type WeaponMountDefinition,
 } from "@aces/game-core";
 
@@ -26,7 +27,12 @@ export interface AircraftTypeDefinition {
   readonly damageComponents: readonly DamageComponent[];
   /** Soft tags for missions (e.g. reconnaissance). Never branch combat on typeId. */
   readonly tags: readonly string[];
+  /** Duel ("air chess") traits; omitted for types that do not fly duels. */
+  readonly duel?: DuelTraits;
 }
+
+/** Duel-mode traits. Agility comes from the type itself. */
+export type DuelTraits = Omit<DuelProfile, "agility">;
 
 const FIGHTER_MANEUVER_IDS: readonly string[] = [
   "straight",
@@ -94,6 +100,23 @@ export const SOPWITH_CAMEL: AircraftTypeDefinition = {
   weaponMounts: [FIGHTER_FORWARD],
   damageComponents: FIGHTER_DAMAGE,
   tags: ["fighter"],
+  duel: {
+    // The turn fighter: hard turns both ways, and the rotary's torque gives a tight right only.
+    maneuverIds: [
+      "straight",
+      "gentle-left",
+      "gentle-right",
+      "hard-left",
+      "hard-right",
+      "tight-right",
+      "climb",
+      "dive",
+      "immelmann",
+    ],
+    hitPoints: 3,
+    gunRange: 3,
+    gunEdgeRange: 1,
+  },
 };
 
 export const ALBATROS_DV: AircraftTypeDefinition = {
@@ -108,6 +131,23 @@ export const ALBATROS_DV: AircraftTypeDefinition = {
   weaponMounts: [FIGHTER_FORWARD],
   damageComponents: FIGHTER_DAMAGE,
   tags: ["fighter"],
+  duel: {
+    // The energy fighter: fast in a straight line and in the dive, wide turns only.
+    maneuverIds: [
+      "straight",
+      "full-throttle",
+      "gentle-left",
+      "gentle-right",
+      "climb",
+      "dive",
+      "bank-left-dive",
+      "bank-right-dive",
+      "immelmann",
+    ],
+    hitPoints: 3,
+    gunRange: 3,
+    gunEdgeRange: 1,
+  },
 };
 
 /**
@@ -150,6 +190,15 @@ export function getAircraftCapabilities(typeId: string): AircraftCapabilities | 
     weaponMounts: aircraftType.weaponMounts,
     damageComponents: aircraftType.damageComponents,
   };
+}
+
+/** Duel profile for a type, or undefined when the type has no duel traits. */
+export function getDuelProfile(typeId: string): DuelProfile | undefined {
+  const aircraftType = getAircraftType(typeId);
+  if (aircraftType?.duel === undefined) {
+    return undefined;
+  }
+  return { ...aircraftType.duel, agility: aircraftType.agility };
 }
 
 export function listAircraftTypes(): readonly AircraftTypeDefinition[] {

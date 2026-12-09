@@ -769,3 +769,8 @@ body[data-layout="desktop"] #planning-dock,
 body[data-layout="tablet"] #planning-dock {
   left: max(8px, env(safe-area-inset-left));
 }
+
+/* Duel ("air chess") mode: no fire discipline, every gun shoots when it can. */
+body.mode-duel #fire-btn {
+  display: none;
+}

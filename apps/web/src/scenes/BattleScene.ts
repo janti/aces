@@ -1,6 +1,8 @@
 import {
   AI_DIFFICULTY_LABELS,
+  chooseDuelMove,
   chooseEnemyOrders,
+  duelAiSettings,
   createAiRng,
   formatAiDebug,
   isAiDifficulty,
@@ -9,10 +11,16 @@ import {
   type AiDifficulty,
 } from "@aces/game-ai";
 import {
+  activeDuelAircraftId,
   aircraftAt,
+  applyDuelMove,
   calculateManeuverPath,
   calculateManeuverQueuePath,
+  createDuel,
   createRng,
+  duelGunLaneHexes,
+  duelInitiative,
+  duelMoveOptions,
   evaluateFiringOpportunities,
   evaluateBattle,
   firingArcHexes,
@@ -34,11 +42,12 @@ import {
   type BattleEvent,
   type BattleResult,
   type BattleState,
+  type DuelState,
   type Hex,
   type ManeuverDefinition,
   type ManeuverResult,
 } from "@aces/game-core";
-import { getAircraftCapabilities, getAircraftType } from "@aces/game-data";
+import { getAircraftCapabilities, getAircraftType, getDuelProfile } from "@aces/game-data";
 import { Input, Scene } from "phaser";
 import type { GameObjects, Tweens } from "phaser";
 import {
@@ -114,7 +123,13 @@ import { applyChromeCollapsed, applyHudCollapsed, applyLayoutMode, cameraFitStra
 import { maneuverFromSwipe } from "../maneuver-gestures";
 import { listManeuverOptions, maneuverSlot, type ManeuverOption } from "../maneuver-options";
 import { paintManeuverPreview } from "../maneuver-preview";
-import { ghostTapRadius, GhostChoiceView, layoutGhostChoices, pickGhostChoice } from "../maneuver-ghosts";
+import {
+  ghostTapRadius,
+  GhostChoiceView,
+  layoutGhostChoices,
+  pickGhostChoice,
+  type GhostHint,
+} from "../maneuver-ghosts";
 import { isTacticallyNearby, pickNearestAircraft } from "../pointer-pick";
 import { PRESENTATION, prefersReducedMotion } from "../presentation-tuning";
 import {
@@ -129,10 +144,16 @@ import {
 import { smokeSeverity, SmokeSystem } from "../smoke-system";
 import { presentationSeed } from "../visual-rng";
 
+/** Pause before each AI move in a duel, so the player can follow whose turn it is. */
+const DUEL_AI_THINK_MS = 250;
+const DUEL_LANE_COLORS = { player: 0xf2d27a, enemy: 0xe0533f } as const;
+
 export class BattleScene extends Scene {
   private scenario: ScenarioKind | undefined;
   private aiDifficulty: AiDifficulty = 3;
   private battle: BattleState = createEmptyBoard();
+  /** Duel ("air chess") rules state; set only in the duel scenario. `battle` mirrors `duel.battle`. */
+  private duel: DuelState | undefined;
   private playerOrders: AircraftOrder[] = [];
   private executing = false;
   private boardHexes: Hex[] = createRectangularBoard(BOARD_COLUMNS, BOARD_ROWS);
@@ -311,6 +332,13 @@ export class BattleScene extends Scene {
       twoVTwoBtn.onclick = (event) => {
         event.stopPropagation();
         this.startScenario("2v2");
+      };
+    }
+    const duelBtn = document.getElementById("scenario-duel-btn");
+    if (duelBtn instanceof HTMLButtonElement) {
+      duelBtn.onclick = (event) => {
+        event.stopPropagation();
+        this.startScenario("duel");
       };
     }
 
@@ -623,6 +651,9 @@ export class BattleScene extends Scene {
   }
 
   private toggleFireDiscipline(): void {
+    if (this.duel !== undefined) {
+      return;
+    }
     const aircraft = this.selectedAircraft();
     if (
       aircraft === undefined ||
@@ -722,6 +753,7 @@ export class BattleScene extends Scene {
     const twoVTwoBtn = document.getElementById("scenario-2v2-btn");
     oneVOneBtn?.classList.toggle("selected", this.scenario === "1v1");
     twoVTwoBtn?.classList.toggle("selected", this.scenario === "2v2");
+    document.getElementById("scenario-duel-btn")?.classList.toggle("selected", this.scenario === "duel");
     this.syncDifficultyButtons();
   }
 
@@ -772,6 +804,10 @@ export class BattleScene extends Scene {
     this.scenario = kind;
     this.debugBattle = undefined;
     this.suppressBoardSelect = true;
+    // The picker click may never reach the canvas; never let the guard swallow a later real tap.
+    window.setTimeout(() => {
+      this.suppressBoardSelect = false;
+    }, 300);
     document.body.classList.remove("picking-scenario");
     this.loadBattle();
     // The scenario tap is a user gesture: start audio right away instead of on the first board tap.
@@ -810,6 +846,14 @@ export class BattleScene extends Scene {
         : this.debugBattle === "combat"
           ? createCombatFeelDemoBattle(nextBattleSeed())
           : createPrototypeBattle(this.scenario, nextBattleSeed());
+    this.duel =
+      this.scenario === "duel" && this.debugBattle === undefined
+        ? createDuel(this.battle, getDuelProfile)
+        : undefined;
+    if (this.duel !== undefined) {
+      this.battle = this.duel.battle;
+    }
+    document.body.classList.toggle("mode-duel", this.duel !== undefined);
     this.syncBoardGeometry();
     this.playerOrders = [];
     this.fireDiscipline.clear();
@@ -826,6 +870,9 @@ export class BattleScene extends Scene {
     this.drawAircraftHighlight();
     this.drawGhost();
     this.updateHud();
+    if (this.duel !== undefined) {
+      void this.runDuelAiTurns();
+    }
   }
 
   private selectPlayerAircraft(): void {
@@ -899,6 +946,7 @@ export class BattleScene extends Scene {
       aircraft.side === PLAYER_SIDE &&
       !aircraft.destroyed &&
       !aircraft.disengaged &&
+      (this.duel === undefined || activeDuelAircraftId(this.duel) === aircraft.id) &&
       !isOrderComplete(orderFor(this.playerOrders, aircraft.id), this.maneuversPerTurnFor(aircraft))
     );
   }
@@ -1023,6 +1071,10 @@ export class BattleScene extends Scene {
     if (this.executing) {
       return;
     }
+    if (this.duel !== undefined) {
+      this.drawDuelLanes();
+      return;
+    }
     const selected = this.selectedAircraft();
     const subjects = this.debugFlags.arcs
       ? livingAircraft(this.battle)
@@ -1052,6 +1104,28 @@ export class BattleScene extends Scene {
         } else if (selected?.id === aircraft.id) {
           this.drawHex(this.firingArcLayer, cell, COLORS.firingSame, COLORS.firingSame, 1, 0.05);
         }
+      }
+    }
+  }
+
+  /** Duel: every gun lane is always visible, so the danger zones read like a chess board. */
+  private drawDuelLanes(): void {
+    for (const aircraft of livingAircraft(this.battle)) {
+      const profile = getDuelProfile(aircraft.typeId);
+      if (profile === undefined) {
+        continue;
+      }
+      const color = aircraft.side === PLAYER_SIDE ? DUEL_LANE_COLORS.player : DUEL_LANE_COLORS.enemy;
+      for (const cell of duelGunLaneHexes(aircraft, profile)) {
+        if (!isOnBattleBoard(cell, this.battle.columns, this.battle.rows)) {
+          continue;
+        }
+        const occupant = aircraftAt(this.battle, cell);
+        const target =
+          occupant !== undefined &&
+          occupant.side !== aircraft.side &&
+          Math.abs(occupant.altitude - aircraft.altitude) <= 1;
+        this.drawHex(this.firingArcLayer, cell, color, color, target ? 2 : 1, target ? 0.3 : 0.12);
       }
     }
   }
@@ -1177,7 +1251,20 @@ export class BattleScene extends Scene {
     return getAircraft(this.battle, this.selectedAircraftId);
   }
 
+  /** Agility and maneuver list for the current mode (duel profiles differ from the classic set). */
+  private maneuverRulesFor(
+    aircraft: AircraftState,
+  ): { agility: number; maneuverIds: readonly string[] } | undefined {
+    if (this.duel !== undefined) {
+      return getDuelProfile(aircraft.typeId);
+    }
+    return getAircraftType(aircraft.typeId);
+  }
+
   private maneuversPerTurnFor(aircraft: AircraftState): number {
+    if (this.duel !== undefined) {
+      return 1;
+    }
     return Math.max(1, getAircraftCapabilities(aircraft.typeId)?.maneuversPerTurn ?? 1);
   }
 
@@ -1185,7 +1272,7 @@ export class BattleScene extends Scene {
     if (maneuverIds.length === 0) {
       return aircraft;
     }
-    const aircraftType = getAircraftType(aircraft.typeId);
+    const aircraftType = this.maneuverRulesFor(aircraft);
     if (aircraftType === undefined) {
       return undefined;
     }
@@ -1219,7 +1306,7 @@ export class BattleScene extends Scene {
     ) {
       return [];
     }
-    const aircraftType = getAircraftType(aircraft.typeId);
+    const aircraftType = this.maneuverRulesFor(aircraft);
     if (aircraftType === undefined) {
       return [];
     }
@@ -1232,7 +1319,11 @@ export class BattleScene extends Scene {
     if (pose === undefined) {
       return [];
     }
-    return listManeuverOptions(pose, aircraftType.agility, aircraftType.maneuverIds);
+    const allowedIds =
+      this.duel === undefined
+        ? aircraftType.maneuverIds
+        : duelMoveOptions(this.duel, aircraft.id, getDuelProfile).map((option) => option.maneuverId);
+    return listManeuverOptions(pose, aircraftType.agility, allowedIds);
   }
 
   private selectedQueuePreview():
@@ -1245,7 +1336,7 @@ export class BattleScene extends Scene {
     if (order === undefined || order.maneuverIds.length === 0) {
       return undefined;
     }
-    const aircraftType = getAircraftType(aircraft.typeId);
+    const aircraftType = this.maneuverRulesFor(aircraft);
     if (aircraftType === undefined) {
       return undefined;
     }
@@ -1463,6 +1554,10 @@ export class BattleScene extends Scene {
   }
 
   private async executeTurn(): Promise<void> {
+    if (this.duel !== undefined) {
+      await this.executeDuelMove();
+      return;
+    }
     if (
       this.executing ||
       this.matchFinished() ||
@@ -1523,6 +1618,135 @@ export class BattleScene extends Scene {
     this.drawAircraftHighlight();
     this.drawGhost();
     this.updateHud();
+  }
+
+  /** Duel: commit the player's queued move, then let the AI answer until it is the player's move again. */
+  private async executeDuelMove(): Promise<void> {
+    const duel = this.duel;
+    if (duel === undefined || this.executing || this.matchFinished()) {
+      return;
+    }
+    const activeId = activeDuelAircraftId(duel);
+    const maneuverId =
+      activeId === undefined ? undefined : orderFor(this.playerOrders, activeId)?.maneuverIds[0];
+    if (activeId === undefined || maneuverId === undefined) {
+      return;
+    }
+    await this.beginDuelPlayback();
+    await this.playDuelMove(activeId, maneuverId);
+    await this.playDuelAiMoves();
+    this.endDuelPlayback();
+  }
+
+  /** Duel: the AI may hold the first move of a round (or the whole round start). */
+  private async runDuelAiTurns(): Promise<void> {
+    if (this.executing || !this.duelAiToMove()) {
+      return;
+    }
+    await this.beginDuelPlayback();
+    await this.wait(prefersReducedMotion() ? 0 : PRESENTATION.animation.executeTransitionDuration);
+    await this.playDuelAiMoves();
+    this.endDuelPlayback();
+  }
+
+  private duelAiToMove(): boolean {
+    if (this.duel === undefined) {
+      return false;
+    }
+    const id = activeDuelAircraftId(this.duel);
+    const aircraft = id === undefined ? undefined : getAircraft(this.duel.battle, id);
+    return aircraft !== undefined && aircraft.side !== PLAYER_SIDE;
+  }
+
+  private async playDuelAiMoves(): Promise<void> {
+    while (this.duel !== undefined && this.duelAiToMove()) {
+      const duel = this.duel;
+      const id = activeDuelAircraftId(duel);
+      const choice = chooseDuelMove(
+        duel,
+        getDuelProfile,
+        duelAiSettings(this.aiDifficulty),
+        createRng(duel.battle.seed + duel.round * 101 + duel.index),
+      );
+      if (id === undefined || choice === undefined) {
+        return;
+      }
+      await this.wait(prefersReducedMotion() ? 0 : DUEL_AI_THINK_MS);
+      await this.playDuelMove(id, choice.maneuverId);
+    }
+  }
+
+  private async playDuelMove(aircraftId: string, maneuverId: string): Promise<void> {
+    const duel = this.duel;
+    if (duel === undefined) {
+      return;
+    }
+    const result = applyDuelMove(duel, aircraftId, maneuverId, getDuelProfile);
+    this.combatEffects?.setSeed(duel.battle.seed + duel.round * 7 + duel.index);
+    await this.playMoveEvents(result.events);
+    this.motionTrail?.clear();
+    this.duel = result.state;
+    this.battle = result.state.battle;
+    this.syncAircraftViews();
+    this.updateHud();
+  }
+
+  private async beginDuelPlayback(): Promise<void> {
+    this.executing = true;
+    this.maneuverPickerOpen = false;
+    document.body.classList.add("phase-executing");
+    this.drawHexHighlight();
+    this.drawFiringArc();
+    this.drawAircraftHighlight();
+    this.updateHud();
+    this.audio.play("execute");
+    this.audio.setEngineThrottle(1);
+    this.motionTrail?.clear();
+    await this.fadeGhosts();
+  }
+
+  private endDuelPlayback(): void {
+    this.playerOrders = [];
+    this.executing = false;
+    this.audio.setEngineThrottle(0);
+    this.selectPlayerAircraft();
+    this.syncAircraftViews();
+    if (!this.cameraUserAdjusted) {
+      this.fitCamera(true);
+    }
+    this.drawHexHighlight();
+    this.drawFiringArc();
+    this.drawAircraftHighlight();
+    this.drawGhost();
+    this.updateHud();
+  }
+
+  /** Duel ghost hint: does this move shoot, end in an enemy lane, or both? */
+  private duelHintFor(aircraftId: string, maneuverId: string): GhostHint | undefined {
+    if (this.duel === undefined) {
+      return undefined;
+    }
+    try {
+      const { events } = applyDuelMove(this.duel, aircraftId, maneuverId, getDuelProfile);
+      const shoots = events.some((event) => event.type === "fire" && event.shooterId === aircraftId);
+      const shotAt = events.some((event) => event.type === "fire" && event.targetId === aircraftId);
+      return shoots && shotAt ? "trade" : shoots ? "shoot" : shotAt ? "danger" : undefined;
+    } catch {
+      return undefined;
+    }
+  }
+
+  private ordersReady(): boolean {
+    if (this.duel !== undefined) {
+      const id = activeDuelAircraftId(this.duel);
+      const aircraft = id === undefined ? undefined : getAircraft(this.battle, id);
+      return (
+        aircraft !== undefined &&
+        aircraft.side === PLAYER_SIDE &&
+        orderManeuverCount(orderFor(this.playerOrders, aircraft.id)) === 1
+      );
+    }
+    return hasCompleteOrders(this.battle, PLAYER_SIDE, this.playerOrders, getAircraftCapabilities);
   }
 
   private async playMoveEvents(events: BattleEvent[]): Promise<void> {
@@ -1880,7 +2104,7 @@ export class BattleScene extends Scene {
     if (this.debugOverlay === undefined) {
       return;
     }
-    if (!this.debugFlags.ai || this.executing || this.matchFinished()) {
+    if (!this.debugFlags.ai || this.executing || this.matchFinished() || this.duel !== undefined) {
       this.debugOverlay.setAiText("");
       return;
     }
@@ -1973,12 +2197,7 @@ export class BattleScene extends Scene {
           : `Turn ${String(this.battle.turn)}  Planning · ${aiName}`;
     }
     if (this.phaseChip !== null) {
-      const ready = hasCompleteOrders(
-        this.battle,
-        PLAYER_SIDE,
-        this.playerOrders,
-        getAircraftCapabilities,
-      );
+      const ready = this.ordersReady();
       this.phaseChip.textContent = this.executing
         ? "EXECUTING"
         : finished
@@ -2008,12 +2227,7 @@ export class BattleScene extends Scene {
     }
 
     if (this.executeBtn !== null) {
-      const ready = hasCompleteOrders(
-        this.battle,
-        PLAYER_SIDE,
-        this.playerOrders,
-        getAircraftCapabilities,
-      );
+      const ready = this.ordersReady();
       this.executeBtn.disabled = this.executing || finished || !ready;
       this.executeBtn.textContent = this.executing ? "EXECUTING…" : "EXECUTE";
     }
@@ -2065,6 +2279,11 @@ export class BattleScene extends Scene {
         this.maneuverPreviewEl.textContent = "Aircraft destroyed";
       } else if (aircraft.disengaged) {
         this.maneuverPreviewEl.textContent = "Aircraft left the map";
+      } else if (preview === undefined && this.duel !== undefined) {
+        this.maneuverPreviewEl.textContent =
+          aircraft.side === PLAYER_SIDE
+            ? `Round ${String(this.duel.round)}: tap a ghost plane, then EXECUTE. Green ✛ = you fire, red ! = you are fired on. Every gun in its lane hits.`
+            : "";
       } else if (preview === undefined) {
         this.maneuverPreviewEl.textContent =
           aircraft.side === PLAYER_SIDE
@@ -2111,6 +2330,10 @@ export class BattleScene extends Scene {
     }
     const typeName = getAircraftType(aircraft.typeId)?.name ?? aircraft.typeId;
     const callsign = aircraftCallsign(aircraft, this.battle.aircraft);
+    if (this.duel !== undefined) {
+      this.updateDuelDock(aircraft, callsign, typeName);
+      return;
+    }
     this.dockPrimaryEl.textContent = renderDockPrimary(aircraft, callsign, typeName);
     if (this.executing) {
       this.dockOrderEl.textContent = "Resolving turn…";
@@ -2129,6 +2352,57 @@ export class BattleScene extends Scene {
     this.dockOrderEl.textContent = renderDockOrder(formatManeuverQueueSlots(ids, slots), undefined);
   }
 
+  private updateDuelDock(aircraft: AircraftState, callsign: string, typeName: string): void {
+    const duel = this.duel;
+    if (duel === undefined || this.dockPrimaryEl === null || this.dockOrderEl === null) {
+      return;
+    }
+    const max = getDuelProfile(aircraft.typeId)?.hitPoints ?? 0;
+    const left = duel.hits[aircraft.id] ?? 0;
+    const hearts = "♥".repeat(left) + "♡".repeat(Math.max(0, max - left));
+    this.dockPrimaryEl.textContent = [callsign, typeName, `ALT ${String(aircraft.altitude)}`, hearts].join(
+      "  ·  ",
+    );
+    if (this.matchFinished()) {
+      this.dockOrderEl.textContent = "Match over — RESTART";
+      return;
+    }
+    const activeId = activeDuelAircraftId(duel);
+    const active = activeId === undefined ? undefined : getAircraft(this.battle, activeId);
+    if (active === undefined || active.side !== PLAYER_SIDE) {
+      const name = active === undefined ? "Enemy" : aircraftCallsign(active, this.battle.aircraft);
+      this.dockOrderEl.textContent = `${name} is moving…`;
+      return;
+    }
+    const queued = orderFor(this.playerOrders, active.id)?.maneuverIds[0];
+    this.dockOrderEl.textContent =
+      queued === undefined
+        ? `Your move · ${this.duelInitiativeText()}`
+        : `Your move: ${getManeuver(queued)?.name ?? queued} · EXECUTE to fly it`;
+  }
+
+  /** Why the player moves first or last this round. */
+  private duelInitiativeText(): string {
+    const duel = this.duel;
+    if (duel === undefined) {
+      return "";
+    }
+    const first = getAircraft(this.battle, duel.order[0] ?? "");
+    const player = livingAircraft(this.battle, PLAYER_SIDE)[0];
+    const enemy = livingAircraft(this.battle).find((entry) => entry.side !== PLAYER_SIDE);
+    if (first === undefined || player === undefined || enemy === undefined) {
+      return "";
+    }
+    if (first.side === PLAYER_SIDE) {
+      return duelInitiative(duel, enemy) > 0
+        ? "they have the edge (behind or above you), so you move first"
+        : "you move first this round";
+    }
+    return duelInitiative(duel, player) > 0
+      ? "you have the edge, so you move last"
+      : "you move last this round";
+  }
+
   /** Show every legal next maneuver as a tappable ghost at its end pose. */
   private syncGhostChoices(): void {
     const view = this.ghostChoices;
@@ -2142,6 +2416,7 @@ export class BattleScene extends Scene {
       !this.canOpenManeuverPicker(aircraft)
     ) {
       view.hide();
+      this.lastGhostKey = "";
       return;
     }
     const options = this.playerManeuverOptions().filter(
@@ -2149,11 +2424,14 @@ export class BattleScene extends Scene {
     );
     if (options.length === 0) {
       view.hide();
+      this.lastGhostKey = "";
       return;
     }
     const queued = orderFor(this.playerOrders, aircraft.id)?.maneuverIds ?? [];
     const zoom = this.cameras.main.zoom;
-    const key = `${aircraft.id}|${queued.join(",")}|${options
+    // The pose is part of the key: two turns can offer the same list at the same zoom.
+    const pose = `${String(aircraft.hex.q)},${String(aircraft.hex.r)},${String(aircraft.heading)},${String(aircraft.altitude)}`;
+    const key = `${aircraft.id}|${pose}|${queued.join(",")}|${options
       .map((option) => option.definition.id)
       .join(",")}|${String(Math.round(zoom * 16))}`;
     if (key === this.lastGhostKey) {
@@ -2161,9 +2439,13 @@ export class BattleScene extends Scene {
     }
     this.lastGhostKey = key;
     const anchor = this.poseAfterQueue(aircraft, queued) ?? aircraft;
-    const inputs = options.flatMap((option) =>
-      option.result === undefined ? [] : [{ id: option.definition.id, result: option.result }],
-    );
+    const inputs = options.flatMap((option) => {
+      if (option.result === undefined) {
+        return [];
+      }
+      const hint = this.duelHintFor(aircraft.id, option.definition.id);
+      return [{ id: option.definition.id, result: option.result, ...(hint === undefined ? {} : { hint }) }];
+    });
     view.show(key, layoutGhostChoices(anchor, inputs), aircraft.typeId, zoom);
   }
 

@@ -12,6 +12,12 @@ You never pick a destination hex. You pick a **maneuver** (straight, bank, hard 
 - **Real damage.** Engine, wings, controls and pilot take hits separately and change how you can fly.
 - **Five AI pilots**, from *Easy* to *Ace*, all deterministic from a seed.
 
+### New: Air chess (prototype)
+
+![Air chess: every gun lane is drawn, ghost rings show who would fire](docs/images/air-chess.jpg)
+
+A second mode in the battle picker: **alternating moves, no dice, everything visible.** One aircraft moves at a time; whoever sits behind or above the enemy moves last and sees the other's move. Every gun lane is drawn on the board, and after each move every gun with an enemy in its lane fires and hits (double damage from behind). Ghost planes are ringed green if the move lets you fire and red if it puts you in the enemy's guns. Rules: [`docs/air-chess.md`](docs/air-chess.md).
+
 > **Status:** Milestone 1 / 1.5 (1v1 and 2v2 skirmish with full presentation) is playable. Milestone 2, a September 1917 reconnaissance escort mission, is in progress. See [Project status](#project-status).
 
 ## Quick start
@@ -38,7 +44,7 @@ Open the address Vite prints (usually `http://localhost:5173`).
 
 <img src="docs/images/menu.jpg" alt="Battle picker: opponent difficulty 1-5 and 1v1 / 2v2" width="420" align="right">
 
-1. **Pick a battle.** Choose **1v1** (Camel vs Albatros) or **2v2**, and an opponent from **1 Easy** to **5 Ace**. You fly the Camels (C1/C2, south); the AI flies the Albatros (A1/A2, north).
+1. **Pick a battle.** Choose **1v1** (Camel vs Albatros), **2v2**, or the **Air chess** duel prototype, and an opponent from **1 Easy** to **5 Ace**. You fly the Camels (C1/C2, south); the AI flies the Albatros (A1/A2, north).
 2. **Choose maneuvers by their result.** The selected Camel is surrounded by **ghost planes**: one per legal maneuver, sitting where it would end and facing its final heading. ▲ / ▼ mark climbs and dives. Tap a ghost to queue it.
 3. **Chain the turn.** A Camel flies **three maneuvers** per turn (the Albatros flies two). After each pick the ghosts fan out from the end of your path. **UNDO** drops the last one. When the queue is full, the next Camel is selected.
 4. **Set fire discipline.** **FIRE ALL** shoots at every chance. **FIRE AIMED** holds snapshots and only fires good or excellent shots, which saves ammo (you have 10 bursts).
@@ -158,6 +164,7 @@ Milestone definition: [`docs/milestone-1.md`](docs/milestone-1.md).
 | [`docs/PROJECT_RULES.md`](docs/PROJECT_RULES.md) | Product and engineering rules |
 | [`docs/architecture.md`](docs/architecture.md) | Packages, hex convention, `resolveTurn` |
 | [`docs/combat-rules.md`](docs/combat-rules.md) | Maneuvers, firing, damage, victory |
+| [`docs/air-chess.md`](docs/air-chess.md) | Air chess: alternating-move duel prototype |
 | [`docs/playtesting.md`](docs/playtesting.md) | How to play and what to look for |
 | [`docs/visual-direction.md`](docs/visual-direction.md) | Map, aircraft, altitude cues, VFX, camera |
 | [`docs/assets-and-licenses.md`](docs/assets-and-licenses.md) | Third-party files and attribution |

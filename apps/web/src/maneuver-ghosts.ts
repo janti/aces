@@ -22,12 +22,19 @@ export const GHOST_TUNING = {
   stroke: 0xfff6d8,
   climbColor: "#bfe3ff",
   diveColor: "#ffd2a0",
+  /** Duel hints: this move fires on an enemy / ends inside an enemy gun lane. */
+  shootColor: 0x9fe07a,
+  dangerColor: 0xe0533f,
   depth: 6.5,
 } as const;
+
+/** What a move would lead to, when the rules can tell in advance (duel mode). */
+export type GhostHint = "shoot" | "danger" | "trade";
 
 export interface GhostChoiceInput {
   id: string;
   result: ManeuverResult;
+  hint?: GhostHint;
 }
 
 export interface GhostChoice {
@@ -39,6 +46,7 @@ export interface GhostChoice {
   altitude: number;
   altitudeDelta: number;
   path: PixelPoint[];
+  hint?: GhostHint;
 }
 
 /**
@@ -77,6 +85,7 @@ export function layoutGhostChoices(
         altitude: input.result.final.altitude,
         altitudeDelta: input.result.final.altitude - start.altitude,
         path: [startPoint, ...input.result.steps.map((step) => hexToPixel(step.hex, hexSize))],
+        ...(input.hint === undefined ? {} : { hint: input.hint }),
       });
     });
   }
@@ -178,6 +187,7 @@ export class GhostChoiceView {
       g.fillCircle(choice.x, choice.y, radius);
       g.lineStyle(1.5, GHOST_TUNING.stroke, 0.55);
       g.strokeCircle(choice.x, choice.y, radius);
+      this.drawHint(choice, radius);
 
       const scale =
         spriteScaleForAltitude(choice.altitude) *
@@ -205,6 +215,41 @@ export class GhostChoiceView {
         this.labels.push(label);
       }
     }
+  }
+
+  private drawHint(choice: GhostChoice, radius: number): void {
+    if (choice.hint === undefined) {
+      return;
+    }
+    const g = this.graphics;
+    const shoots = choice.hint === "shoot" || choice.hint === "trade";
+    const endangered = choice.hint === "danger" || choice.hint === "trade";
+    if (shoots) {
+      g.lineStyle(3, GHOST_TUNING.shootColor, 0.95);
+      g.strokeCircle(choice.x, choice.y, radius + 3);
+    }
+    if (endangered) {
+      g.lineStyle(3, GHOST_TUNING.dangerColor, 0.95);
+      if (shoots) {
+        // Trade: half green, half red.
+        g.beginPath();
+        g.arc(choice.x, choice.y, radius + 3, 0, Math.PI, false);
+        g.strokePath();
+      } else {
+        g.strokeCircle(choice.x, choice.y, radius + 3);
+      }
+    }
+    const label = this.scene.add
+      .text(choice.x - radius * 0.62, choice.y - radius * 0.62, shoots ? (endangered ? "⇄" : "✛") : "!", {
+        fontFamily: "Georgia, Times New Roman, serif",
+        fontSize: "20px",
+        color: shoots && !endangered ? "#c8f5a8" : "#ffb3a6",
+        stroke: "#1b1208",
+        strokeThickness: 3,
+      })
+      .setOrigin(0.5)
+      .setDepth(GHOST_TUNING.depth + 0.1);
+    this.labels.push(label);
   }
 
   private clearLabels(): void {

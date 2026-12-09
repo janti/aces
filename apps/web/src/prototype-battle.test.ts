@@ -90,3 +90,13 @@ function isInset(
   const rowMargin = SPAWN_TUNING.edgeMargin;
   return col >= colMargin && col < columns - colMargin && row >= rowMargin && row < rows - rowMargin;
 }
+
+describe("duel layout", () => {
+  it("builds a 1v1 on the smaller duel board", () => {
+    const state = createPrototypeBattle("duel", 4);
+    expect(state.columns).toBe(16);
+    expect(state.rows).toBe(12);
+    expect(state.aircraft.map((aircraft) => aircraft.side).sort()).toEqual(["allied", "central"]);
+    expect(createPrototypeBattle("duel", 4)).toEqual(state);
+  });
+});

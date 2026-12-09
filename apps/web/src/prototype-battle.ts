@@ -11,7 +11,10 @@ import { BOARD_COLUMNS, BOARD_ROWS } from "./config";
 
 export type DebugBattleKind = "altitude" | "combat";
 
-export const SCENARIO_KINDS = ["1v1", "2v2"] as const;
+export const SCENARIO_KINDS = ["1v1", "2v2", "duel"] as const;
+
+/** Duel ("air chess") board: smaller, so the two aircraft meet within a few moves. */
+export const DUEL_BOARD = { columns: 16, rows: 12 } as const;
 export type ScenarioKind = (typeof SCENARIO_KINDS)[number];
 
 let battleSerial = 0;
@@ -33,6 +36,14 @@ export function createEmptyBoard(): BattleState {
 
 export function createPrototypeBattle(kind: ScenarioKind, seed: number = nextBattleSeed()): BattleState {
   const rng = createRng(seed);
+  if (kind === "duel") {
+    return createBattle({
+      columns: DUEL_BOARD.columns,
+      rows: DUEL_BOARD.rows,
+      seed,
+      aircraft: spawnForces(DUEL_BOARD.columns, DUEL_BOARD.rows, oneVOneForces(), rng),
+    });
+  }
   const aircraft =
     kind === "2v2"
       ? spawnForces(BOARD_COLUMNS, BOARD_ROWS, twoVTwoForces(), rng)

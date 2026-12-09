@@ -21,3 +21,5 @@ export {
   tuningForDifficulty,
 } from "./difficulty";
 export type { AiDifficulty } from "./difficulty";
+export { chooseDuelMove, DUEL_AI_WEIGHTS, duelAiSettings, evaluateDuel } from "./duel-ai";
+export type { DuelAiChoice, DuelAiSettings } from "./duel-ai";

@@ -30,6 +30,8 @@ export const MANEUVER_SLOTS: Readonly<Record<string, { ring: 0 | 1; angleDeg: nu
   "bank-right-dive": { ring: 1, angleDeg: 60, icon: "↘", short: "DIVE R" },
   straight: { ring: 0, angleDeg: 90, icon: "↑", short: "STRAIGHT" },
   dive: { ring: 1, angleDeg: 90, icon: "▽", short: "DIVE" },
+  "full-throttle": { ring: 0, angleDeg: 90, icon: "⇑", short: "FULL" },
+  immelmann: { ring: 1, angleDeg: -90, icon: "↻", short: "IMMELMANN" },
 };
 
 export interface ManeuverOption {

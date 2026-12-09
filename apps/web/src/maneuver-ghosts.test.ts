@@ -64,3 +64,14 @@ describe("ghostTapRadius", () => {
     expect(ghostTapRadius(0.1)).toBeCloseTo(56 * 0.85);
   });
 });
+
+describe("ghost hints", () => {
+  it("carries a duel hint through layout and leaves plain ghosts without one", () => {
+    const choices = layoutGhostChoices(aircraft, [
+      { ...input("straight"), hint: "shoot" },
+      input("gentle-left"),
+    ]);
+    expect(choices.find((choice) => choice.id === "straight")?.hint).toBe("shoot");
+    expect(choices.find((choice) => choice.id === "gentle-left")).not.toHaveProperty("hint");
+  });
+});

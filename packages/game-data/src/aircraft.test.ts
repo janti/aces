@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { getManeuver } from "@aces/game-core";
 import {
   ALBATROS_DV,
   RE8,
@@ -6,6 +7,7 @@ import {
   aircraftHasTag,
   getAircraftCapabilities,
   getAircraftType,
+  getDuelProfile,
   listAircraftTypes,
 } from "./aircraft";
 
@@ -59,5 +61,25 @@ describe("aircraft types", () => {
     expect(SOPWITH_CAMEL.maneuversPerTurn).toBe(3);
     expect(ALBATROS_DV.maneuversPerTurn).toBe(2);
     expect(RE8.maneuversPerTurn).toBe(2);
+  });
+});
+
+describe("duel profiles", () => {
+  it("gives the duel fighters distinct, legal profiles built from data", () => {
+    const camel = getDuelProfile(SOPWITH_CAMEL.id);
+    const albatros = getDuelProfile(ALBATROS_DV.id);
+    expect(camel?.agility).toBe(SOPWITH_CAMEL.agility);
+    expect(camel?.maneuverIds).toContain("tight-right");
+    expect(camel?.maneuverIds).not.toContain("tight-left");
+    expect(albatros?.maneuverIds).toContain("full-throttle");
+    expect(albatros?.maneuverIds).not.toContain("hard-left");
+    expect(albatros?.maneuverIds).toContain("bank-left-dive");
+    expect(camel?.maneuverIds).not.toContain("full-throttle");
+    for (const profile of [camel, albatros]) {
+      for (const id of profile?.maneuverIds ?? []) {
+        expect(getManeuver(id), id).toBeDefined();
+      }
+    }
+    expect(getDuelProfile(RE8.id)).toBeUndefined();
   });
 });
