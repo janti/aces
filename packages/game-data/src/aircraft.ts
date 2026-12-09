@@ -115,7 +115,7 @@ export const SOPWITH_CAMEL: AircraftTypeDefinition = {
     ],
     hitPoints: 3,
     gunRange: 3,
-    gunEdgeRange: 1,
+    gunEdgeRange: 2,
   },
 };
 
@@ -146,7 +146,7 @@ export const ALBATROS_DV: AircraftTypeDefinition = {
     ],
     hitPoints: 3,
     gunRange: 3,
-    gunEdgeRange: 1,
+    gunEdgeRange: 2,
   },
 };
 

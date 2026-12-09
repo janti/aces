@@ -1,6 +1,6 @@
 # Aces Over the Front
 
-**Turn-based World War I dogfighting in the browser.** Plan your Sopwith Camel's maneuvers, hit **EXECUTE**, and watch every aircraft fly the same timeline at once, with guns firing *during* the movement.
+**Turn-based World War I dogfighting in the browser.** Plan your Sopwith Camel's maneuvers, hit **EXECUTE**, and watch every aircraft fly the same timeline at once, with guns firing _during_ the movement.
 
 ![A 2v2 battle over the Western Front: ghost planes show where each maneuver ends](docs/images/battle-2v2.jpg)
 
@@ -8,15 +8,15 @@ You never pick a destination hex. You pick a **maneuver** (straight, bank, hard 
 
 - **Simultaneous turns.** You and the AI commit blind; then both resolve step by step.
 - **Fixed guns.** Like the real thing, the guns point where the aircraft points. No turret shooting.
-- **Get on their tail.** A tail shot is always at least *good*; head-on passes are mostly *snapshots*.
+- **Get on their tail.** A tail shot is always at least _good_; head-on passes are mostly _snapshots_.
 - **Real damage.** Engine, wings, controls and pilot take hits separately and change how you can fly.
-- **Five AI pilots**, from *Easy* to *Ace*, all deterministic from a seed.
+- **Five AI pilots**, from _Easy_ to _Ace_, all deterministic from a seed.
 
 ### New: Air chess (prototype)
 
 ![Air chess: every gun lane is drawn, ghost rings show who would fire](docs/images/air-chess.jpg)
 
-A second mode in the battle picker: **alternating moves, no dice, everything visible.** One aircraft moves at a time; whoever sits behind or above the enemy moves last and sees the other's move. Every gun lane is drawn on the board, and after each move every gun with an enemy in its lane fires and hits (double damage from behind). Ghost planes are ringed green if the move lets you fire and red if it puts you in the enemy's guns. Rules: [`docs/air-chess.md`](docs/air-chess.md).
+A second mode in the battle picker: **alternating moves, no dice, everything visible.** One aircraft moves at a time and the sides strictly alternate, like chess: you move, the enemy replies. Every gun lane is drawn on the board, and after each move every gun with an enemy in its lane fires and hits (double damage from behind). Ghost planes are ringed green if the move lets you fire and red if it puts you in the enemy's guns. Rules: [`docs/air-chess.md`](docs/air-chess.md).
 
 > **Status:** Milestone 1 / 1.5 (1v1 and 2v2 skirmish with full presentation) is playable. Milestone 2, a September 1917 reconnaissance escort mission, is in progress. See [Project status](#project-status).
 
@@ -31,14 +31,14 @@ pnpm dev
 
 Open the address Vite prints (usually `http://localhost:5173`).
 
-| Command | Purpose |
-| --- | --- |
-| `pnpm dev` | Run the web game |
-| `pnpm test` | Vitest (game rules, AI and presentation helpers) |
-| `pnpm typecheck` | `tsc --noEmit` across packages |
-| `pnpm lint` | ESLint |
-| `pnpm build` | Production web build (`apps/web`) |
-| `pnpm format` | Prettier |
+| Command          | Purpose                                          |
+| ---------------- | ------------------------------------------------ |
+| `pnpm dev`       | Run the web game                                 |
+| `pnpm test`      | Vitest (game rules, AI and presentation helpers) |
+| `pnpm typecheck` | `tsc --noEmit` across packages                   |
+| `pnpm lint`      | ESLint                                           |
+| `pnpm build`     | Production web build (`apps/web`)                |
+| `pnpm format`    | Prettier                                         |
 
 ## How to play
 
@@ -52,8 +52,8 @@ Open the address Vite prints (usually `http://localhost:5173`).
 
 <br clear="right">
 
-| Planning: tap a ghost plane | Queue built, fire set to AIMED |
-| --- | --- |
+| Planning: tap a ghost plane                                                | Queue built, fire set to AIMED                                                            |
+| -------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
 | ![Ghost planes around the selected Camel](docs/images/planning-ghosts.jpg) | ![Three Straight maneuvers queued with FIRE AIMED](docs/images/fire-discipline-aimed.jpg) |
 
 ![The action camera closes in as the two aircraft pass](docs/images/action-camera.jpg)
@@ -72,24 +72,24 @@ The **action camera** frames every living aircraft and follows them during EXECU
 
 Play is tap-first: no hover, right-click or keyboard needed. Optional desktop shortcuts:
 
-| Key | Action |
-| --- | --- |
-| `Enter` / `Space` | EXECUTE |
-| `Backspace` / `Z` | UNDO last maneuver |
-| `A` | Toggle FIRE ALL / AIMED for the selected Camel |
-| `M` | Sound on / off |
-| `F` | Return camera to the automatic action view |
+| Key               | Action                                         |
+| ----------------- | ---------------------------------------------- |
+| `Enter` / `Space` | EXECUTE                                        |
+| `Backspace` / `Z` | UNDO last maneuver                             |
+| `A`               | Toggle FIRE ALL / AIMED for the selected Camel |
+| `M`               | Sound on / off                                 |
+| `F`               | Return camera to the automatic action view     |
 
 Playtest notes and checklist: [`docs/playtesting.md`](docs/playtesting.md).
 
 ### Debug and presentation layouts
 
-| Query | Effect |
-| --- | --- |
-| `?debug=1` | Debug overlay (hexes, IDs, seed, paths, arcs, AI scores...) |
-| `?aiDebug=1` | AI scores |
-| `?altDemo=1` | Presentation layout of altitude 0-4 |
-| `?combatDemo=1` | Head-on layout for testing combat feel |
+| Query           | Effect                                                      |
+| --------------- | ----------------------------------------------------------- |
+| `?debug=1`      | Debug overlay (hexes, IDs, seed, paths, arcs, AI scores...) |
+| `?aiDebug=1`    | AI scores                                                   |
+| `?altDemo=1`    | Presentation layout of altitude 0-4                         |
+| `?combatDemo=1` | Head-on layout for testing combat feel                      |
 
 DEBUG is also a button under **MENU**. It is not the player UI.
 
@@ -159,21 +159,21 @@ Milestone definition: [`docs/milestone-1.md`](docs/milestone-1.md).
 
 ## Documentation
 
-| Doc | Contents |
-| --- | --- |
-| [`docs/PROJECT_RULES.md`](docs/PROJECT_RULES.md) | Product and engineering rules |
-| [`docs/architecture.md`](docs/architecture.md) | Packages, hex convention, `resolveTurn` |
-| [`docs/combat-rules.md`](docs/combat-rules.md) | Maneuvers, firing, damage, victory |
-| [`docs/air-chess.md`](docs/air-chess.md) | Air chess: alternating-move duel prototype |
-| [`docs/playtesting.md`](docs/playtesting.md) | How to play and what to look for |
-| [`docs/visual-direction.md`](docs/visual-direction.md) | Map, aircraft, altitude cues, VFX, camera |
-| [`docs/assets-and-licenses.md`](docs/assets-and-licenses.md) | Third-party files and attribution |
-| [`docs/milestone-1.md`](docs/milestone-1.md) | Milestone 1 in / out |
-| [`docs/vertical-slice.md`](docs/vertical-slice.md) | Milestone 2 checkpoints and status |
-| [`docs/mission-system.md`](docs/mission-system.md) | Mission framework and objectives |
-| [`docs/battlefield-territory.md`](docs/battlefield-territory.md) | Operational board, territory regions |
-| [`AGENTS.md`](AGENTS.md) | Short agent-facing summary (hard rules) |
-| [`CLAUDE.md`](CLAUDE.md) | Claude Code entry point (imports the agent rules) |
+| Doc                                                              | Contents                                          |
+| ---------------------------------------------------------------- | ------------------------------------------------- |
+| [`docs/PROJECT_RULES.md`](docs/PROJECT_RULES.md)                 | Product and engineering rules                     |
+| [`docs/architecture.md`](docs/architecture.md)                   | Packages, hex convention, `resolveTurn`           |
+| [`docs/combat-rules.md`](docs/combat-rules.md)                   | Maneuvers, firing, damage, victory                |
+| [`docs/air-chess.md`](docs/air-chess.md)                         | Air chess: alternating-move duel prototype        |
+| [`docs/playtesting.md`](docs/playtesting.md)                     | How to play and what to look for                  |
+| [`docs/visual-direction.md`](docs/visual-direction.md)           | Map, aircraft, altitude cues, VFX, camera         |
+| [`docs/assets-and-licenses.md`](docs/assets-and-licenses.md)     | Third-party files and attribution                 |
+| [`docs/milestone-1.md`](docs/milestone-1.md)                     | Milestone 1 in / out                              |
+| [`docs/vertical-slice.md`](docs/vertical-slice.md)               | Milestone 2 checkpoints and status                |
+| [`docs/mission-system.md`](docs/mission-system.md)               | Mission framework and objectives                  |
+| [`docs/battlefield-territory.md`](docs/battlefield-territory.md) | Operational board, territory regions              |
+| [`AGENTS.md`](AGENTS.md)                                         | Short agent-facing summary (hard rules)           |
+| [`CLAUDE.md`](CLAUDE.md)                                         | Claude Code entry point (imports the agent rules) |
 
 ## Project status
 

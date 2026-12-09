@@ -76,25 +76,30 @@ describe("duel setup", () => {
     expect(state.round).toBe(1);
   });
 
-  it("alternates the first mover by round when nobody has an advantage", () => {
+  it("alternates strictly, allied first, every round", () => {
     const state = duel(plane("c", "allied", 6, 6, 0), plane("a", "central", 6, 0, 3));
     expect(state.order).toEqual(["c", "a"]);
-    expect(duelActivationOrder({ ...state, round: 2 })).toEqual(["a", "c"]);
+    expect(duelActivationOrder({ ...state, round: 2 })).toEqual(["c", "a"]);
   });
 
-  it("lets the aircraft sitting on a tail move last", () => {
-    // Camel two hexes behind an Albatros flying away from it.
-    const state = duel(plane("c", "allied", 6, 6, 0), plane("a", "central", 6, 4, 0));
-    expect(state.order).toEqual(["a", "c"]);
-    expect(activeDuelAircraftId(state)).toBe("a");
-  });
-
-  it("gives the higher aircraft the initiative", () => {
+  it("ignores position: sitting on a tail or above does not change the order", () => {
+    // Albatros two hexes behind and above the Camel.
     const state = duel(
-      plane("c", "allied", 2, 6, 0, { altitude: 3 }),
-      plane("a", "central", 9, 0, 3, { altitude: 2 }),
+      plane("c", "allied", 6, 4, 0, { altitude: 2 }),
+      plane("a", "central", 6, 6, 0, { altitude: 3 }),
     );
-    expect(state.order).toEqual(["a", "c"]);
+    expect(state.order).toEqual(["c", "a"]);
+    expect(activeDuelAircraftId(state)).toBe("c");
+  });
+
+  it("interleaves the sides when there are several aircraft", () => {
+    const state = duel(
+      plane("c2", "allied", 2, 6, 0),
+      plane("c1", "allied", 4, 6, 0),
+      plane("a1", "central", 6, 0, 3),
+      plane("a2", "central", 8, 0, 3),
+    );
+    expect(state.order).toEqual(["c1", "a1", "c2", "a2"]);
   });
 });
 
@@ -170,14 +175,14 @@ describe("duel moves and fire", () => {
     expect(activeDuelAircraftId(state)).toBeUndefined();
   });
 
-  it("hands the move to the next aircraft and recomputes order each round", () => {
+  it("hands the move to the next aircraft and keeps alternating into the next round", () => {
     const state = duel(plane("c", "allied", 2, 8, 0), plane("a", "central", 9, 0, 3));
     const first = applyDuelMove(state, "c", "straight", getProfile).state;
     expect(activeDuelAircraftId(first)).toBe("a");
     const second = applyDuelMove(first, "a", "straight", getProfile).state;
     expect(second.round).toBe(2);
     expect(second.battle.turn).toBe(2);
-    expect(activeDuelAircraftId(second)).toBe("a");
+    expect(activeDuelAircraftId(second)).toBe("c");
   });
 
   it("rejects moves out of turn and illegal maneuvers", () => {

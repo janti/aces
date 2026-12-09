@@ -259,7 +259,6 @@ export {
   createDuel,
   duelActivationOrder,
   duelGunLaneHexes,
-  duelInitiative,
   duelMoveOptions,
   duelShots,
   isInDuelGunLane,

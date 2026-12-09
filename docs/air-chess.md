@@ -10,13 +10,11 @@ Status: 1v1 prototype for playtesting. The classic 1v1 / 2v2 mode is unchanged.
 
 **Board.** 16×12 hexes (`DUEL_BOARD`). The Camel starts south facing north, the Albatros north facing south (`spawnForces`, seeded).
 
-**Turn order.** Aircraft move **one at a time, one maneuver per move**. A round gives every living aircraft one move. At the start of each round the order is worst position first:
+**Turn order.** Aircraft move **one at a time, one maneuver per move**, and the sides **strictly alternate** like chess: Camel, Albatros, Camel, Albatros… (allied moves first; with several aircraft per side they interleave in id order). A round gives every living aircraft one move. Position never changes the order, so nobody ever gets two moves in a row; the reward for getting behind an enemy is the double-damage tail shot.
 
-- Sitting **behind** an enemy (enemy in your forward cone within 4 hexes, and you in its rear arc) is worth 2 initiative.
-- Being **higher** than an enemy is worth 1.
-- Lowest initiative moves first, so the aircraft with the advantage moves last and sees the other's move. Ties alternate by round (allied first on odd rounds, central first on even).
+An earlier version ordered each round by initiative (behind or above the enemy moved last, ties alternating by round). That created double moves at round boundaries, and when the advantage changed hands the double move went to the side that had just _lost_ it.
 
-**Gun lanes.** Every aircraft's lane is always drawn on the board: gold for yours, red for the enemy. A lane is the nose line out to `gunRange`, plus the hexes beside the nose within `gunEdgeRange` (both 3 / 1 for the current fighters, so 5 hexes).
+**Gun lanes.** Every aircraft's lane is always drawn on the board: gold for yours, red for the enemy. A lane is the nose line out to `gunRange`, plus the hexes beside the nose within `gunEdgeRange` (3 / 2 for the current fighters, so 9 hexes: the whole forward cone out to 2, plus the nose line to 3). The wider edge keeps strict alternation decisive: with an edge of 1 the defender could almost always slip out of the lane on its reply, and half of AI-vs-AI games went 80 moves without a result.
 
 **Firing.** After **every** move, every gun that has an enemy in its lane (and no more than one altitude level apart) fires, and **always hits**. All shots come from the same post-move picture, so a head-on pass hurts both. Damage is 1, or **2 from behind** (tail aspect).
 
@@ -32,12 +30,12 @@ There is no energy, ammo, or component damage in this mode.
 
 Traits are data on the aircraft type (`AircraftTypeDefinition.duel` in `game-data`), turned into a `DuelProfile` by `getDuelProfile`. The engine never branches on type ids.
 
-| | Sopwith Camel | Albatros D.V |
-| --- | --- | --- |
-| Character | Turn fighter | Energy fighter |
-| Moves | Straight, gentle L/R, hard L/R, **tight right only** (rotary torque), climb, dive, Immelmann | Straight, **full throttle** (3 hexes), gentle L/R, climb, dive, **diving banks** L/R, Immelmann |
-| Hit points | 3 | 3 |
-| Gun lane | 3 / 1 | 3 / 1 |
+|            | Sopwith Camel                                                                                | Albatros D.V                                                                                    |
+| ---------- | -------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| Character  | Turn fighter                                                                                 | Energy fighter                                                                                  |
+| Moves      | Straight, gentle L/R, hard L/R, **tight right only** (rotary torque), climb, dive, Immelmann | Straight, **full throttle** (3 hexes), gentle L/R, climb, dive, **diving banks** L/R, Immelmann |
+| Hit points | 3                                                                                            | 3                                                                                               |
+| Gun lane   | 3 / 1                                                                                        | 3 / 1                                                                                           |
 
 **Immelmann**: one hex forward, reverse heading, one level higher. Not possible at the top altitude. It is the way out of a box at the board edge and the classic answer to someone on your tail.
 
@@ -56,12 +54,12 @@ AI-vs-AI simulation (30 seeded games per pairing) at the time of writing: equal 
 
 ## Code
 
-| Piece | Where |
-| --- | --- |
-| Rules | `packages/game-core/src/duel.ts` (`createDuel`, `applyDuelMove`, `duelMoveOptions`, `duelShots`, `duelActivationOrder`, `duelGunLaneHexes`) |
-| New maneuvers | `FULL_THROTTLE`, `IMMELMANN` in `maneuvers.ts` |
-| Aircraft traits | `duel` on `SOPWITH_CAMEL` / `ALBATROS_DV`, `getDuelProfile` |
-| AI | `packages/game-ai/src/duel-ai.ts` |
-| Presentation | `BattleScene` duel branch (scenario `"duel"`), lane drawing, ghost hints in `maneuver-ghosts.ts` |
+| Piece           | Where                                                                                                                                       |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| Rules           | `packages/game-core/src/duel.ts` (`createDuel`, `applyDuelMove`, `duelMoveOptions`, `duelShots`, `duelActivationOrder`, `duelGunLaneHexes`) |
+| New maneuvers   | `FULL_THROTTLE`, `IMMELMANN` in `maneuvers.ts`                                                                                              |
+| Aircraft traits | `duel` on `SOPWITH_CAMEL` / `ALBATROS_DV`, `getDuelProfile`                                                                                 |
+| AI              | `packages/game-ai/src/duel-ai.ts`                                                                                                           |
+| Presentation    | `BattleScene` duel branch (scenario `"duel"`), lane drawing, ghost hints in `maneuver-ghosts.ts`                                            |
 
 `applyDuelMove` returns ordinary `BattleEvent`s (`move`, `fire`, `hit`, `destroyed`, `disengaged`), so playback, VFX and audio are shared with the classic mode.

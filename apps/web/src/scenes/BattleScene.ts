@@ -19,7 +19,6 @@ import {
   createDuel,
   createRng,
   duelGunLaneHexes,
-  duelInitiative,
   duelMoveOptions,
   evaluateFiringOpportunities,
   evaluateBattle,
@@ -2519,30 +2518,8 @@ export class BattleScene extends Scene {
     const queued = orderFor(this.playerOrders, active.id)?.maneuverIds[0];
     this.dockOrderEl.textContent =
       queued === undefined
-        ? `Your move · ${this.duelInitiativeText()}`
+        ? `Your move · round ${String(duel.round)} · tap a ghost`
         : `Your move: ${getManeuver(queued)?.name ?? queued} · EXECUTE to fly it`;
-  }
-
-  /** Why the player moves first or last this round. */
-  private duelInitiativeText(): string {
-    const duel = this.duel;
-    if (duel === undefined) {
-      return "";
-    }
-    const first = getAircraft(this.battle, duel.order[0] ?? "");
-    const player = livingAircraft(this.battle, PLAYER_SIDE)[0];
-    const enemy = livingAircraft(this.battle).find((entry) => entry.side !== PLAYER_SIDE);
-    if (first === undefined || player === undefined || enemy === undefined) {
-      return "";
-    }
-    if (first.side === PLAYER_SIDE) {
-      return duelInitiative(duel, enemy) > 0
-        ? "they have the edge (behind or above you), so you move first"
-        : "you move first this round";
-    }
-    return duelInitiative(duel, player) > 0
-      ? "you have the edge, so you move last"
-      : "you move last this round";
   }
 
   /** Show every legal next maneuver as a tappable ghost at its end pose. */

@@ -20,7 +20,7 @@ import {
 } from "./battle";
 import { isOnBattleBoard } from "./board";
 import type { BattleEvent } from "./events";
-import { classifyTargetAspect, isInForwardArc, type ShotQuality } from "./firing";
+import { classifyTargetAspect, type ShotQuality } from "./firing";
 import { hexDistance, hexEquals, hexSubtract, rotateHex, type Direction, type Hex } from "./hex";
 import { calculateManeuverPath, getManeuver, type ManeuverResult } from "./maneuvers";
 import { evaluateBattle } from "./outcome";
@@ -45,11 +45,6 @@ export const DUEL_TUNING = {
   maxAltitudeDelta: 1,
   hitDamage: 1,
   tailHitDamage: 2,
-  /** Initiative weight for sitting behind an enemy within `tailInitiativeRange`. */
-  tailInitiative: 2,
-  tailInitiativeRange: 4,
-  /** Initiative weight for being higher than an enemy. */
-  altitudeInitiative: 1,
 } as const;
 
 export interface DuelState {
@@ -57,7 +52,7 @@ export interface DuelState {
   /** Remaining hit points per aircraft id. */
   hits: Record<string, number>;
   round: number;
-  /** Activation order for this round, worst position first. */
+  /** Activation order for this round (sides alternate). */
   order: string[];
   /** Index into `order` of the aircraft to move next. */
   index: number;
@@ -163,44 +158,31 @@ export function duelGunLaneHexes(
   return hexes;
 }
 
-/** Initiative of one aircraft: its best positional advantage over any living enemy. */
-export function duelInitiative(state: DuelState, aircraft: AircraftState): number {
-  let best = 0;
-  for (const enemy of livingAircraft(state.battle)) {
-    if (enemy.side === aircraft.side) {
-      continue;
-    }
-    let score = 0;
-    if (
-      hexDistance(aircraft.hex, enemy.hex) <= DUEL_TUNING.tailInitiativeRange &&
-      isInForwardArc(aircraft.hex, aircraft.heading, enemy.hex) &&
-      classifyTargetAspect(aircraft.hex, enemy.hex, enemy.heading) === "tail"
-    ) {
-      score += DUEL_TUNING.tailInitiative;
-    }
-    if (aircraft.altitude > enemy.altitude) {
-      score += DUEL_TUNING.altitudeInitiative;
-    }
-    best = Math.max(best, score);
-  }
-  return best;
-}
-
 /**
- * Activation order for the current round: lowest initiative first. Ties alternate
- * by round (allied first on odd rounds, central first on even), then by id.
+ * Activation order: strict alternation between the sides, like chess. Allied
+ * moves first; each side's aircraft take turns in id order. The order never
+ * depends on position, so nobody ever gets two moves in a row.
  */
 export function duelActivationOrder(state: DuelState): string[] {
-  const firstSide = state.round % 2 === 1 ? "allied" : "central";
-  return livingAircraft(state.battle)
-    .map((aircraft) => ({ aircraft, initiative: duelInitiative(state, aircraft) }))
-    .sort(
-      (a, b) =>
-        a.initiative - b.initiative ||
-        Number(b.aircraft.side === firstSide) - Number(a.aircraft.side === firstSide) ||
-        a.aircraft.id.localeCompare(b.aircraft.id),
-    )
-    .map((entry) => entry.aircraft.id);
+  const bySide = (side: AircraftState["side"]) =>
+    livingAircraft(state.battle)
+      .filter((aircraft) => aircraft.side === side)
+      .map((aircraft) => aircraft.id)
+      .sort((a, b) => a.localeCompare(b));
+  const allied = bySide("allied");
+  const central = bySide("central");
+  const order: string[] = [];
+  for (let i = 0; i < Math.max(allied.length, central.length); i += 1) {
+    const a = allied[i];
+    const c = central[i];
+    if (a !== undefined) {
+      order.push(a);
+    }
+    if (c !== undefined) {
+      order.push(c);
+    }
+  }
+  return order;
 }
 
 export function duelMoveOptions(
