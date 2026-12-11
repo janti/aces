@@ -22,6 +22,10 @@ An earlier version ordered each round by initiative (behind or above the enemy m
 
 **Firing.** After **every** move, every gun that has an enemy in its lane (and no more than one altitude level apart) fires, and **always hits**. All shots come from the same post-move picture, so a head-on pass hurts both. Damage is 1, or **2 from behind** (tail aspect).
 
+**Clouds.** Each battle has a few small cloud banks (one to three hexes, `generateDuelClouds`, seeded, clear of the starting aircraft; about one per 50 board hexes). A cloud covers every altitude. Nothing fires into a cloud, out of one, or through one: a shot needs a straight hex line between the two aircraft that stays clear of cloud (`isDuelLineClear`; where the line runs along a hex edge, one clear side is enough). Lanes are drawn with the hidden hexes cut out. A move that starts in a cloud must end outside it, unless no such move exists, so cover lasts one move and nobody can hide all battle. Flying through a cloud during a move is allowed.
+
+In AI-vs-AI simulation (level 3, 12 games per pairing and side order, same seeds with and without clouds) clouds did not stall the game: 18 of 72 1v1s went unresolved with clouds, 19 without, and games ran about five moves longer. The turning types gained a little from cover (Camel against Albatros 11–5 with clouds, 7–10 without; Camel against Dr.I 11–9, 9–8 without; SPAD against Albatros 9–9, 11–8 without); with samples this small that is within noise. Patrol went 5–3 (4 open) for the allies, Squadron 3–1 (2 open) in 6.
+
 **Hit points.** Every current type has 3. At 0 the aircraft is shot down.
 
 **Board edge.** A move may not leave the board unless the aircraft has no other legal move; then leaving takes it out of the fight. A move may not end on a hex occupied at the same altitude.
@@ -64,13 +68,13 @@ AI-vs-AI simulation with the current types (seeded, level 3; 1v1 totals over 12 
 
 ## Code
 
-| Piece           | Where                                                                                                                                                         |
-| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Rules           | `packages/game-core/src/duel.ts` (`createDuel`, `applyDuelMove`, `duelMoveOptions`, `duelShots`, `duelMovableAircraft`, `duelSideToMove`, `duelGunLaneHexes`) |
-| New maneuvers   | `FULL_THROTTLE`, `IMMELMANN` in `maneuvers.ts`                                                                                                                |
-| Aircraft traits | `duel` on `SOPWITH_CAMEL`, `SPAD_XIII`, `ALBATROS_DV`, `FOKKER_DR1`; `getDuelProfile`                                                                         |
-| AI              | `packages/game-ai/src/duel-ai.ts`                                                                                                                             |
-| Scenarios       | `apps/web/src/prototype-battle.ts` (`SCENARIOS`: `1v1`, `2v2`, `4v4`)                                                                                         |
-| Presentation    | `BattleScene` (lanes, reach shade, ghost hints via `maneuver-ghosts.ts`, menus, help, end banner)                                                             |
+| Piece           | Where                                                                                                                                                                                                          |
+| --------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Rules           | `packages/game-core/src/duel.ts` (`createDuel`, `applyDuelMove`, `duelMoveOptions`, `duelShots`, `duelMovableAircraft`, `duelSideToMove`, `duelGunLaneHexes`; clouds: `generateDuelClouds`, `isDuelLineClear`) |
+| New maneuvers   | `FULL_THROTTLE`, `IMMELMANN` in `maneuvers.ts`                                                                                                                                                                 |
+| Aircraft traits | `duel` on `SOPWITH_CAMEL`, `SPAD_XIII`, `ALBATROS_DV`, `FOKKER_DR1`; `getDuelProfile`                                                                                                                          |
+| AI              | `packages/game-ai/src/duel-ai.ts`                                                                                                                                                                              |
+| Scenarios       | `apps/web/src/prototype-battle.ts` (`SCENARIOS`: `1v1`, `2v2`, `4v4`; `createScenarioDuel` adds the clouds)                                                                                                    |
+| Presentation    | `BattleScene` (lanes, reach shade, ghost hints via `maneuver-ghosts.ts`, clouds via `duel-clouds-view.ts`, menus, help, end banner)                                                                            |
 
 `applyDuelMove` returns ordinary `BattleEvent`s (`move`, `fire`, `hit`, `destroyed`, `disengaged`), so playback, VFX and audio are the same code the simultaneous mode used.

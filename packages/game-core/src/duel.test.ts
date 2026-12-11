@@ -11,11 +11,15 @@ import {
   duelSideToMove,
   duelGunLaneHexes,
   duelMoveOptions,
+  duelShots,
+  generateDuelClouds,
+  isDuelLineClear,
   isInDuelGunLane,
   type DuelProfile,
   type GetDuelProfile,
 } from "./duel";
-import { hex, hexDistance, type Direction } from "./hex";
+import { hex, hexDistance, hexLine, type Direction } from "./hex";
+import { createRng } from "./rng";
 import { ENERGY_MAX } from "./tuning";
 
 const TURNER: DuelProfile = {
@@ -74,6 +78,14 @@ function movable(state: ReturnType<typeof duel>): string[] {
 
 function duel(...aircraft: AircraftDraft[]) {
   return createDuel(createBattle({ columns: 12, rows: 12, seed: 7, aircraft }), getProfile);
+}
+
+function cloudyDuel(clouds: { q: number; r: number }[], ...aircraft: AircraftDraft[]) {
+  return createDuel(
+    createBattle({ columns: 12, rows: 12, seed: 7, aircraft }),
+    getProfile,
+    clouds.map((cell) => hex(cell.q, cell.r)),
+  );
 }
 
 describe("duel setup", () => {
@@ -335,5 +347,98 @@ describe("moves in a row", () => {
     // c2 is now within the Albatros's reach for its next move (in the new round).
     expect(duelNextReplyTargets(state, "allied", getProfile).has("c2")).toBe(true);
     expect(duelNextReplyTargets(state, "allied", getProfile).has("c1")).toBe(false);
+  });
+});
+
+describe("duel clouds", () => {
+  // Allied turner at (5,6) facing north; central plane 2 hexes up its nose line.
+  const shooter = () => plane("a1", "allied", 5, 6, 0);
+  const target = () => plane("c1", "central", 5, 4, 0);
+
+  it("draws straight hex lines with both ends included", () => {
+    expect(hexLine(hex(0, 0), hex(0, -3))).toEqual([hex(0, 0), hex(0, -1), hex(0, -2), hex(0, -3)]);
+    expect(hexLine(hex(2, 2), hex(2, 2))).toEqual([hex(2, 2)]);
+  });
+
+  it("fires on a clear nose line", () => {
+    const state = cloudyDuel([], shooter(), target());
+    expect(duelShots(state, getProfile).map((shot) => shot.targetId)).toContain("c1");
+  });
+
+  it("does not fire through, into or out of a cloud", () => {
+    const through = cloudyDuel([{ q: 5, r: 5 }], shooter(), target());
+    expect(duelShots(through, getProfile)).toEqual([]);
+    const into = cloudyDuel([{ q: 5, r: 4 }], shooter(), target());
+    expect(duelShots(into, getProfile)).toEqual([]);
+    const outOf = cloudyDuel([{ q: 5, r: 6 }], shooter(), target());
+    expect(duelShots(outOf, getProfile)).toEqual([]);
+  });
+
+  it("lets a shot past a cloud when one line along a hex edge is clear", () => {
+    // (0,0) to (1,-2) runs along the edge between (0,-1) and (1,-1).
+    const clouds = [hex(0, -1)];
+    expect(isDuelLineClear(clouds, hex(0, 0), hex(1, -2))).toBe(true);
+    expect(isDuelLineClear([hex(0, -1), hex(1, -1)], hex(0, 0), hex(1, -2))).toBe(false);
+  });
+
+  it("cuts hidden hexes out of the drawn gun lane", () => {
+    const pose = { hex: hex(5, 6), heading: 0 as Direction };
+    const open = duelGunLaneHexes(pose, TURNER);
+    const cloudy = duelGunLaneHexes(pose, TURNER, [hex(5, 5)]);
+    expect(cloudy.some((cell) => cell.q === 5 && cell.r <= 5)).toBe(false);
+    expect(cloudy.length).toBeLessThan(open.length);
+    expect(duelGunLaneHexes(pose, TURNER, [hex(5, 6)])).toEqual([]);
+  });
+
+  it("makes a move that starts in cloud end outside it", () => {
+    const clouds = [hex(5, 6), hex(5, 5), hex(4, 5), hex(6, 4), hex(4, 6), hex(6, 5)];
+    const state = cloudyDuel(clouds, shooter(), plane("c1", "central", 9, 1, 3));
+    const options = duelMoveOptions(state, "a1", getProfile);
+    expect(options.length).toBeGreaterThan(0);
+    for (const option of options) {
+      expect(
+        clouds.some(
+          (cell) => cell.q === option.result.final.hex.q && cell.r === option.result.final.hex.r,
+        ),
+      ).toBe(false);
+    }
+    const outside = cloudyDuel(
+      clouds,
+      plane("a1", "allied", 5, 9, 0),
+      plane("c1", "central", 9, 1, 3),
+    );
+    expect(duelMoveOptions(outside, "a1", getProfile).length).toBe(
+      duelMoveOptions(
+        duel(plane("a1", "allied", 5, 9, 0), plane("c1", "central", 9, 1, 3)),
+        "a1",
+        getProfile,
+      ).length,
+    );
+  });
+
+  it("keeps clouds through moves and clones", () => {
+    const state = cloudyDuel([{ q: 2, r: 2 }], shooter(), plane("c1", "central", 9, 1, 3));
+    const option = duelMoveOptions(state, "a1", getProfile)[0];
+    expect(option).toBeDefined();
+    const next = applyDuelMove(state, "a1", option?.maneuverId ?? "", getProfile).state;
+    expect(next.clouds).toEqual([hex(2, 2)]);
+  });
+
+  it("generates the same small banks from the same seed, clear of aircraft", () => {
+    const battle = createBattle({
+      columns: 18,
+      rows: 13,
+      seed: 1,
+      aircraft: [plane("a1", "allied", 4, 9, 0), plane("c1", "central", 12, -3, 3)],
+    });
+    const first = generateDuelClouds(battle, createRng(42));
+    const second = generateDuelClouds(battle, createRng(42));
+    expect(first).toEqual(second);
+    expect(first.length).toBeGreaterThanOrEqual(4);
+    for (const cell of first) {
+      for (const aircraft of battle.aircraft) {
+        expect(hexDistance(cell, aircraft.hex)).toBeGreaterThan(2);
+      }
+    }
   });
 });

@@ -15,6 +15,7 @@ import {
   evaluateBattle,
   getNeighbor,
   hexDistance,
+  isDuelLineClear,
   isInDuelGunLane,
   isInForwardArc,
   isOnBattleBoard,
@@ -227,7 +228,7 @@ export function evaluateDuel(state: DuelState, side: Side, getProfile: GetDuelPr
       if (enemy.side === aircraft.side) {
         continue;
       }
-      score += sign * pairScore(aircraft, enemy, getProfile);
+      score += sign * pairScore(aircraft, enemy, getProfile, state.clouds);
     }
     if (aircraft.side === side) {
       // One-sided on purpose: a symmetric distance term would cancel out. Each side
@@ -243,6 +244,7 @@ function pairScore(
   aircraft: AircraftState,
   enemy: AircraftState,
   getProfile: GetDuelProfile,
+  clouds: DuelState["clouds"],
 ): number {
   const w = DUEL_AI_WEIGHTS;
   const profile = getProfile(aircraft.typeId);
@@ -257,7 +259,8 @@ function pairScore(
       enemy.hex,
       profile.gunEdgeRange,
       profile.gunRange,
-    )
+    ) &&
+    isDuelLineClear(clouds, aircraft.hex, enemy.hex)
   ) {
     score += w.threat;
   }

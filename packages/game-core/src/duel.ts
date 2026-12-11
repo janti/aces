@@ -8,6 +8,8 @@
  * - After every move, every gun that has an enemy in its lane fires and hits.
  *   No dice: the gun lanes drawn on the board are exactly the danger zones.
  * - Aircraft have a few hit points; a shot from behind does extra damage.
+ * - Clouds (fixed hexes, every altitude) hide aircraft: nothing fires into, out
+ *   of, or through a cloud. A move that starts in cloud must end outside it.
  *
  * Pure and serializable like the rest of game-core. Aircraft traits come from
  * `DuelProfile` data, never from typeId checks.
@@ -20,12 +22,22 @@ import {
   type BattleState,
   type Side,
 } from "./battle";
-import { isOnBattleBoard } from "./board";
+import { battleBoardHexes, isOnBattleBoard } from "./board";
 import type { BattleEvent } from "./events";
 import { classifyTargetAspect, type ShotQuality } from "./firing";
-import { hexDistance, hexEquals, hexSubtract, rotateHex, type Direction, type Hex } from "./hex";
+import {
+  getNeighbors,
+  hexDistance,
+  hexEquals,
+  hexLine,
+  hexSubtract,
+  rotateHex,
+  type Direction,
+  type Hex,
+} from "./hex";
 import { calculateManeuverPath, getManeuver, type ManeuverResult } from "./maneuvers";
 import { evaluateBattle } from "./outcome";
+import type { SeededRng } from "./rng";
 import { ENERGY_MAX } from "./tuning";
 
 export interface DuelProfile {
@@ -58,6 +70,8 @@ export interface DuelState {
   toMove: Side;
   /** Aircraft that have already moved this round. */
   moved: string[];
+  /** Cloud hexes; fixed for the whole battle, shared between clones. */
+  clouds: readonly Hex[];
 }
 
 export interface DuelMoveOption {
@@ -82,7 +96,11 @@ export interface DuelMoveResult {
 
 const DUEL_MOUNT_ID = "forward-fixed";
 
-export function createDuel(battle: BattleState, getProfile: GetDuelProfile): DuelState {
+export function createDuel(
+  battle: BattleState,
+  getProfile: GetDuelProfile,
+  clouds: readonly Hex[] = [],
+): DuelState {
   const copy = cloneBattleState(battle);
   copy.phase = "planning";
   copy.turn = 1;
@@ -99,6 +117,7 @@ export function createDuel(battle: BattleState, getProfile: GetDuelProfile): Due
     round: 1,
     toMove: "allied",
     moved: [],
+    clouds: clouds.map((cell) => ({ q: cell.q, r: cell.r })),
   };
   normalizeTurn(state);
   return state;
@@ -111,7 +130,105 @@ export function cloneDuelState(state: DuelState): DuelState {
     round: state.round,
     toMove: state.toMove,
     moved: [...state.moved],
+    clouds: state.clouds,
   };
+}
+
+const cloudSets = new WeakMap<readonly Hex[], ReadonlySet<string>>();
+
+function hexKey(cell: Hex): string {
+  return `${String(cell.q)},${String(cell.r)}`;
+}
+
+function cloudSet(clouds: readonly Hex[]): ReadonlySet<string> {
+  let set = cloudSets.get(clouds);
+  if (set === undefined) {
+    set = new Set(clouds.map(hexKey));
+    cloudSets.set(clouds, set);
+  }
+  return set;
+}
+
+export function isInDuelCloud(clouds: readonly Hex[], cell: Hex): boolean {
+  return clouds.length > 0 && cloudSet(clouds).has(hexKey(cell));
+}
+
+/**
+ * Whether guns can reach from `from` to `to` past the clouds: neither end may be
+ * in cloud, and at least one straight line between them must stay clear of it.
+ */
+export function isDuelLineClear(clouds: readonly Hex[], from: Hex, to: Hex): boolean {
+  if (clouds.length === 0) {
+    return true;
+  }
+  const set = cloudSet(clouds);
+  if (set.has(hexKey(from)) || set.has(hexKey(to))) {
+    return false;
+  }
+  if (hexDistance(from, to) <= 1) {
+    return true;
+  }
+  return [1e-6, -1e-6].some((nudge) =>
+    hexLine(from, to, nudge)
+      .slice(1, -1)
+      .every((cell) => !set.has(hexKey(cell))),
+  );
+}
+
+export const DUEL_CLOUD_TUNING = {
+  /** Hexes per cloud: the centre plus up to this many neighbours. */
+  maxExtraHexes: 2,
+  /** Clear hexes kept between a cloud and any aircraft at the start. */
+  aircraftClearance: 2,
+  /** Board hexes per cloud (more board, more clouds). */
+  hexesPerCloud: 50,
+} as const;
+
+/**
+ * Seeded cloud layout for a duel board: a few small banks of one to three hexes,
+ * inside the rim, clear of every starting aircraft and not touching each other.
+ */
+export function generateDuelClouds(
+  battle: Pick<BattleState, "columns" | "rows" | "aircraft">,
+  rng: SeededRng,
+  count: number = Math.round((battle.columns * battle.rows) / DUEL_CLOUD_TUNING.hexesPerCloud),
+): Hex[] {
+  const { columns, rows } = battle;
+  const inner = battleBoardHexes(columns, rows).filter((cell) =>
+    getNeighbors(cell).every((next) => isOnBattleBoard(next, columns, rows)),
+  );
+  const clear = (cell: Hex): boolean =>
+    battle.aircraft.every(
+      (aircraft) => hexDistance(aircraft.hex, cell) > DUEL_CLOUD_TUNING.aircraftClearance,
+    );
+  const clouds: Hex[] = [];
+  const apart = (cell: Hex): boolean => clouds.every((other) => hexDistance(other, cell) > 1);
+  for (let made = 0; made < count; made += 1) {
+    const centres = inner.filter((cell) => clear(cell) && apart(cell));
+    const centre = centres[rng.nextInt(centres.length)];
+    if (centre === undefined) {
+      break;
+    }
+    const bank = [centre];
+    const extra = rng.nextInt(DUEL_CLOUD_TUNING.maxExtraHexes + 1);
+    for (let index = 0; index < extra; index += 1) {
+      const candidates = bank
+        .flatMap(getNeighbors)
+        .filter(
+          (cell) =>
+            inner.some((onBoard) => hexEquals(onBoard, cell)) &&
+            clear(cell) &&
+            apart(cell) &&
+            !bank.some((taken) => hexEquals(taken, cell)),
+        );
+      const pick = candidates[rng.nextInt(candidates.length)];
+      if (pick !== undefined) {
+        bank.push(pick);
+      }
+    }
+    clouds.push(...bank);
+  }
+  return clouds;
 }
 
 /** Side whose turn it is, or undefined when the duel is over. */
@@ -158,17 +275,21 @@ export function isInDuelGunLane(
   return local.q === 0 || distance <= edgeRange;
 }
 
-/** Every hex in the aircraft's gun lane (may include off-board hexes). */
+/** Every hex in the aircraft's gun lane, minus what clouds hide (may include off-board hexes). */
 export function duelGunLaneHexes(
   aircraft: Pick<AircraftState, "hex" | "heading">,
   profile: Pick<DuelProfile, "gunEdgeRange" | "gunRange">,
+  clouds: readonly Hex[] = [],
 ): Hex[] {
   const range = profile.gunRange;
   const hexes: Hex[] = [];
   for (let dq = -range; dq <= range; dq += 1) {
     for (let dr = Math.max(-range, -dq - range); dr <= Math.min(range, -dq + range); dr += 1) {
       const target = { q: aircraft.hex.q + dq, r: aircraft.hex.r + dr };
-      if (isInDuelGunLane(aircraft.hex, aircraft.heading, target, profile.gunEdgeRange, range)) {
+      if (
+        isInDuelGunLane(aircraft.hex, aircraft.heading, target, profile.gunEdgeRange, range) &&
+        isDuelLineClear(clouds, aircraft.hex, target)
+      ) {
         hexes.push(target);
       }
     }
@@ -222,7 +343,15 @@ export function duelMoveOptions(
     options.push({ maneuverId, result, leavesBoard });
   }
   const onBoard = options.filter((option) => !option.leavesBoard);
-  return onBoard.length > 0 ? onBoard : options;
+  const legal = onBoard.length > 0 ? onBoard : options;
+  // Clouds are cover to pass through, not a place to hide all battle.
+  if (!isInDuelCloud(state.clouds, aircraft.hex)) {
+    return legal;
+  }
+  const outOfCloud = legal.filter(
+    (option) => !isInDuelCloud(state.clouds, option.result.final.hex),
+  );
+  return outOfCloud.length > 0 ? outOfCloud : legal;
 }
 
 /** Shots every living gun takes at the current positions (mover first, then by id). */
@@ -258,6 +387,9 @@ export function duelShots(
           profile.gunRange,
         )
       ) {
+        continue;
+      }
+      if (!isDuelLineClear(state.clouds, shooter.hex, target.hex)) {
         continue;
       }
       const tail = classifyTargetAspect(shooter.hex, target.hex, target.heading) === "tail";
@@ -370,7 +502,7 @@ export function duelReachHexes(state: DuelState, side: Side, getProfile: GetDuel
     }
     for (const option of duelMoveOptions(state, aircraft.id, getProfile)) {
       const pose = { hex: option.result.final.hex, heading: option.result.final.heading };
-      for (const cell of duelGunLaneHexes(pose, profile)) {
+      for (const cell of duelGunLaneHexes(pose, profile, state.clouds)) {
         seen.set(`${String(cell.q)},${String(cell.r)}`, cell);
       }
     }

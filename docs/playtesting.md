@@ -22,6 +22,7 @@ DEBUG (optional, not the player UI): tap **DEBUG** under MENU or open `http://lo
 - The selected aircraft shows **ghost planes**: one per legal maneuver, at its end pose. ▲ / ▼ mark climbs and dives. Ring hints: ✛ you fire, ! you are fired on, ⇄ both, ⚠ the enemy can hit you on its next turn. The orange shade is where enemy guns can reach next.
 - Tap a ghost: it turns gold, its path is drawn and the dock says what it leads to. Tap it again or **FLY** to fly it. **CANCEL** takes the pick back.
 - After every move, each gun with an enemy in its lane fires and hits: 1 damage, 2 from behind. Every type has 3 hits.
+- Clouds (white banks) block every shot into, out of or through them. A move that starts in a cloud must end outside it; the dock says "☁ hidden in cloud" when a picked move ends in one.
 - A short banner says when it is your move and when the enemy flies several in a row. **INFO** shows the selected aircraft, both rosters with hearts, and a log of the last exchange.
 - Victory: every enemy shot down or off the map. A banner offers **FLY AGAIN** (same battle, new layout) or **BATTLES**.
 - Drag the map to pan only after zooming in. At FIT the whole board is visible. Use **MENU** for **+ / − / FIT**, RESTART, BATTLES, HOW TO PLAY, SOUND and DEBUG (pinch and the wheel also zoom).
@@ -34,6 +35,7 @@ Work through these on desktop mouse and on a landscape phone.
 - [ ] Player chooses maneuvers, not destination hexes. The picked ghost and its path are unmistakable.
 - [ ] Choosing which aircraft flies is clear: ✓ marks, the dock count, and tapping another aircraft.
 - [ ] The four types read as different aircraft on the map and in the guide.
+- [ ] Clouds read clearly on the map; shots into, out of and through them never happen, and lanes stop at them.
 - [ ] Ghost hints match what happens: ✛ moves fire, ! moves get fired on, ⚠ moves get punished if the enemy wants to.
 - [ ] The enemy's runs of moves are announced and easy to follow.
 - [ ] Victory, defeat, FLY AGAIN and BATTLES work. Changing battle does not leave a stray tap on the map.
@@ -45,6 +47,7 @@ Work through these on desktop mouse and on a landscape phone.
 
 - Is it clear whose move it is, and which of your aircraft can fly?
 - Do the ghost hints make the game easier to read, or busier?
+- Do clouds add choices (ducking in, ambushing from behind one), or only slow the game?
 - Does each type feel different to fly? Is any one clearly too strong?
 - Is the Squadron battle readable on a landscape phone?
 - Does the Easy opponent feel simpler than the Ace?

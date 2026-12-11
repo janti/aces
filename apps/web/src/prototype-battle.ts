@@ -1,11 +1,14 @@
 import {
   createBattle,
+  createDuel,
   createRng,
+  generateDuelClouds,
   spawnForces,
   type BattleState,
+  type DuelState,
   type SpawnMember,
 } from "@aces/game-core";
-import { ALBATROS_DV, FOKKER_DR1, SOPWITH_CAMEL, SPAD_XIII } from "@aces/game-data";
+import { ALBATROS_DV, FOKKER_DR1, SOPWITH_CAMEL, SPAD_XIII, getDuelProfile } from "@aces/game-data";
 import { BOARD_COLUMNS, BOARD_ROWS } from "./config";
 
 export const SCENARIO_KINDS = ["1v1", "2v2", "4v4"] as const;
@@ -108,6 +111,16 @@ export function createPrototypeBattle(
       rng,
     ),
   });
+}
+
+/** Separate stream from the spawn, so cloud layouts do not shift the aircraft. */
+const CLOUD_SEED_SALT = 0x9e3779b9;
+
+/** A ready-to-play scenario: aircraft from `createPrototypeBattle`, plus seeded clouds. */
+export function createScenarioDuel(kind: ScenarioKind, seed: number = nextBattleSeed()): DuelState {
+  const battle = createPrototypeBattle(kind, seed);
+  const clouds = generateDuelClouds(battle, createRng((seed ^ CLOUD_SEED_SALT) >>> 0));
+  return createDuel(battle, getDuelProfile, clouds);
 }
 
 /** Stable ids per type: "sopwith-camel-1", "sopwith-camel-2", "spad-xiii-1". */

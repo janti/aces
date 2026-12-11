@@ -9,7 +9,12 @@ import {
 } from "@aces/game-core";
 import { FOKKER_DR1, getDuelProfile, SOPWITH_CAMEL, SPAD_XIII } from "@aces/game-data";
 import { describe, expect, it } from "vitest";
-import { createPrototypeBattle, SCENARIO_KINDS, SCENARIOS } from "./prototype-battle";
+import {
+  createPrototypeBattle,
+  createScenarioDuel,
+  SCENARIO_KINDS,
+  SCENARIOS,
+} from "./prototype-battle";
 
 describe("createPrototypeBattle", () => {
   it("builds a 1v1 Camel vs Albatros", () => {
@@ -122,5 +127,23 @@ describe("scenario roster", () => {
     expect(allied).toContain(SPAD_XIII.id);
     expect(central).toContain(FOKKER_DR1.id);
     expect(central).toHaveLength(4);
+  });
+});
+
+describe("createScenarioDuel", () => {
+  it("adds seeded clouds clear of the aircraft without moving them", () => {
+    for (const kind of SCENARIO_KINDS) {
+      const duel = createScenarioDuel(kind, 77);
+      expect(duel.clouds.length).toBeGreaterThan(0);
+      expect(createScenarioDuel(kind, 77).clouds).toEqual(duel.clouds);
+      expect(duel.battle.aircraft.map((aircraft) => aircraft.hex)).toEqual(
+        createPrototypeBattle(kind, 77).aircraft.map((aircraft) => aircraft.hex),
+      );
+      for (const aircraft of duel.battle.aircraft) {
+        expect(
+          duel.clouds.some((cell) => cell.q === aircraft.hex.q && cell.r === aircraft.hex.r),
+        ).toBe(false);
+      }
+    }
   });
 });

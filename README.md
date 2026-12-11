@@ -8,6 +8,7 @@ You never pick a destination hex. You pick a **maneuver** (straight, bank, hard 
 
 - **One aircraft per move, sides alternate.** Each aircraft flies once per round. A ✓ marks the ones that have flown.
 - **Fixed guns that always hit.** After every move, each gun with an enemy in its lane fires: 1 hit, or 2 from behind.
+- **Clouds for cover.** Nothing fires into, out of or through a cloud, but an aircraft that ducks in must fly out on its next move.
 - **Hints on every ghost.** ✛ you fire, ! you are fired on, ⇄ both, ⚠ safe now but the enemy can reach you next. The orange shade is where enemy guns can reach.
 - **Four fighter types with real differences:** the turning Camel, the diving SPAD XIII, the fast Albatros D.V and the tight-turning Fokker Dr.I triplane.
 - **Five AI pilots**, from _Easy_ to _Ace_, all deterministic from a seed.

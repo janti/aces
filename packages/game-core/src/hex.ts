@@ -99,3 +99,37 @@ export function rotateDirection(direction: Direction, steps: number): Direction 
   }
   return match;
 }
+
+/**
+ * Hexes on the straight line from `a` to `b`, both ends included. `nudge` shifts
+ * the line slightly so a line running exactly along a hex edge picks one side;
+ * pass a negative nudge for the other side.
+ */
+export function hexLine(a: Hex, b: Hex, nudge = 1e-6): Hex[] {
+  const distance = hexDistance(a, b);
+  if (distance === 0) {
+    return [hex(a.q, a.r)];
+  }
+  const line: Hex[] = [];
+  for (let step = 0; step <= distance; step += 1) {
+    const t = step / distance;
+    line.push(cubeRound(a.q + (b.q - a.q) * t + nudge, a.r + (b.r - a.r) * t + nudge));
+  }
+  return line;
+}
+
+function cubeRound(fq: number, fr: number): Hex {
+  const fs = -fq - fr;
+  let q = Math.round(fq);
+  let r = Math.round(fr);
+  const s = Math.round(fs);
+  const dq = Math.abs(q - fq);
+  const dr = Math.abs(r - fr);
+  const ds = Math.abs(s - fs);
+  if (dq > dr && dq > ds) {
+    q = -r - s;
+  } else if (dr > ds) {
+    r = -q - s;
+  }
+  return hex(q + 0, r + 0);
+}

@@ -9,7 +9,6 @@ import {
 import {
   aircraftAt,
   applyDuelMove,
-  createDuel,
   createRng,
   duelGunLaneHexes,
   duelMovableAircraft,
@@ -23,6 +22,7 @@ import {
   getAircraft,
   getManeuver,
   hexEquals,
+  isInDuelCloud,
   isOnBattleBoard,
   livingAircraft,
   oddQOffsetToAxial,
@@ -53,6 +53,7 @@ import { AIRCRAFT_TEXTURE_MANIFEST, textureUrlForType } from "../aircraft-visual
 import { interpolateSpriteScale, spriteScaleForAltitude } from "../altitude-presentation";
 import { AudioManager, panForWorldX } from "../audio";
 import { CloudShadows } from "../cloud-shadows";
+import { DUEL_CLOUD_STYLE, drawDuelClouds } from "../duel-clouds-view";
 import { drawBattlefield, NML_OVERLAY_TEXTURE, paintNoMansLandOverlay } from "../battlefield";
 import {
   actionFrame,
@@ -111,7 +112,7 @@ import { isTacticallyNearby, pickNearestAircraft } from "../pointer-pick";
 import { PRESENTATION, prefersReducedMotion } from "../presentation-tuning";
 import {
   createEmptyBoard,
-  createPrototypeBattle,
+  createScenarioDuel,
   isScenarioKind,
   nextBattleSeed,
   SCENARIO_KINDS,
@@ -160,6 +161,7 @@ export class BattleScene extends Scene {
   private trailLayer!: GameObjects.Graphics;
   private motionTrail: MotionTrail | undefined;
   private aircraftHighlight!: GameObjects.Graphics;
+  private cloudLayer!: GameObjects.Graphics;
   private combatEffects: CombatEffects | undefined;
   private cloudShadows: CloudShadows | undefined;
   private smoke: SmokeSystem | undefined;
@@ -217,6 +219,7 @@ export class BattleScene extends Scene {
     this.motionTrail = new MotionTrail(this.trailLayer);
     this.tracerLayer = this.add.graphics().setDepth(8);
     this.aircraftHighlight = this.add.graphics().setDepth(4);
+    this.cloudLayer = this.add.graphics().setDepth(DUEL_CLOUD_STYLE.depth);
     this.combatEffects = new CombatEffects(this, this.tracerLayer);
     this.smoke = new SmokeSystem(this);
     this.cloudShadows = new CloudShadows(this);
@@ -886,7 +889,7 @@ export class BattleScene extends Scene {
     }
     this.aircraftViews.clear();
 
-    this.duel = createDuel(createPrototypeBattle(this.scenario, nextBattleSeed()), getDuelProfile);
+    this.duel = createScenarioDuel(this.scenario, nextBattleSeed());
     this.battle = this.duel.battle;
     this.syncBoardGeometry();
     this.pendingMove = undefined;
@@ -898,6 +901,7 @@ export class BattleScene extends Scene {
 
     this.createAircraftViews();
     this.drawTerrain();
+    drawDuelClouds(this.cloudLayer, this.duel.clouds, HEX_SIZE);
     this.cloudShadows?.rebuild(visualTerrainBounds(this.bounds), this.battle.seed);
     this.cameraUserAdjusted = false;
     this.fitCamera(true);
@@ -1215,7 +1219,7 @@ export class BattleScene extends Scene {
       }
       const color =
         aircraft.side === PLAYER_SIDE ? DUEL_LANE_COLORS.player : DUEL_LANE_COLORS.enemy;
-      for (const cell of duelGunLaneHexes(aircraft, profile)) {
+      for (const cell of duelGunLaneHexes(aircraft, profile, this.duel?.clouds)) {
         if (!isOnBattleBoard(cell, this.battle.columns, this.battle.rows)) {
           continue;
         }
@@ -1587,6 +1591,19 @@ export class BattleScene extends Scene {
       const inARow = this.duel === undefined ? 0 : duelMovesInARow(this.duel);
       this.showToast(inARow > 1 ? `Your move: fly ${String(inARow)} in a row` : "Your move");
     }
+  }
+
+  /** " · ☁ hidden in cloud" when the move ends inside a cloud, else "". */
+  private cloudNote(aircraftId: string, maneuverId: string): string {
+    if (this.duel === undefined) {
+      return "";
+    }
+    const option = duelMoveOptions(this.duel, aircraftId, getDuelProfile).find(
+      (entry) => entry.maneuverId === maneuverId,
+    );
+    return option !== undefined && isInDuelCloud(this.duel.clouds, option.result.final.hex)
+      ? " · ☁ hidden in cloud, fly out next"
+      : "";
   }
 
   /**
@@ -2177,7 +2194,7 @@ export class BattleScene extends Scene {
       this.maneuverPreviewEl.textContent = "Out of the fight";
     } else if (pending !== undefined && pending.aircraftId === aircraft.id) {
       const hint = this.duelHintFor(pending.aircraftId, pending.maneuverId);
-      this.maneuverPreviewEl.textContent = `${getManeuver(pending.maneuverId)?.name ?? pending.maneuverId}: ${hintText(hint)}`;
+      this.maneuverPreviewEl.textContent = `${getManeuver(pending.maneuverId)?.name ?? pending.maneuverId}: ${hintText(hint)}${this.cloudNote(pending.aircraftId, pending.maneuverId)}`;
     } else if (aircraft.side === PLAYER_SIDE) {
       this.maneuverPreviewEl.textContent = (profile?.maneuverIds ?? [])
         .map((id) => getManeuver(id)?.name ?? id)
@@ -2252,7 +2269,7 @@ export class BattleScene extends Scene {
     const pending = this.pendingDuelOrder();
     if (pending !== undefined) {
       const hint = this.duelHintFor(pending.aircraftId, pending.maneuverId);
-      this.dockOrderEl.textContent = `${this.callsignOf(pending.aircraftId)} ${getManeuver(pending.maneuverId)?.name ?? pending.maneuverId}: ${hintText(hint)} · tap it again or FLY`;
+      this.dockOrderEl.textContent = `${this.callsignOf(pending.aircraftId)} ${getManeuver(pending.maneuverId)?.name ?? pending.maneuverId}: ${hintText(hint)}${this.cloudNote(pending.aircraftId, pending.maneuverId)} · tap it again or FLY`;
       return;
     }
     if (aircraft.side !== PLAYER_SIDE) {

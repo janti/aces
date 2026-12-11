@@ -8,6 +8,7 @@ export {
   hexAdd,
   hexDistance,
   hexEquals,
+  hexLine,
   hexSubtract,
   rotateDirection,
   rotateHex,
@@ -252,6 +253,7 @@ export type {
 } from "./territory";
 
 export {
+  DUEL_CLOUD_TUNING,
   DUEL_TUNING,
   applyDuelMove,
   cloneDuelState,
@@ -264,6 +266,9 @@ export {
   duelSideToMove,
   duelGunLaneHexes,
   duelMoveOptions,
+  isDuelLineClear,
+  isInDuelCloud,
+  generateDuelClouds,
   duelShots,
   isInDuelGunLane,
 } from "./duel";
