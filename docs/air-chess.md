@@ -1,6 +1,6 @@
 # Air chess
 
-The game: **alternating moves, full information, no dice.** The aim is chess-like strategy in an approachable form. The battle picker offers **Duel** (1v1), **Patrol** (2v2) and **Squadron** (4v4); the older simultaneous-turn mode is no longer in the web game (its rules remain in `game-core`, see the README).
+The game: **alternating moves, full information, no dice.** The aim is chess-like strategy in an approachable form. The title screen's Quick battle offers **Duel** (1v1), **Patrol** (2v2) and **Squadron** (4v4); the older simultaneous-turn mode is no longer in the web game (its rules remain in `game-core`, see the README).
 
 ![Squadron: four allied fighters against four, ghost planes for the selected Camel](images/air-chess-4v4.jpg)
 
@@ -72,7 +72,7 @@ Each side has one turner and one fast type: the Camel and the Dr.I turn, the SPA
 - On your turn a faint **orange shade** marks every hex the enemy could put a gun lane on with its next move (`duelReachHexes`; altitude ignored). Ending a move outside it is safe until your next move.
 - Tap a ghost to pick it: it turns gold, its path is drawn, and the dock spells out the hint ("✛ your guns fire", "⚠ safe now, the enemy can hit you next"). Tap it again, or **FLY** (`Enter`), to fly it. **CANCEL** (`Esc`) takes the pick back; tapping another of your aircraft drops it too.
 - The dock shows hit points (♥) and whose move it is; a short banner announces your move and runs of enemy moves. **INFO** lists both sides and logs the last exchange (moves, hits, losses).
-- The AI then answers until it is your move again. When the battle ends a banner offers **FLY AGAIN** or **BATTLES**.
+- The AI then answers until it is your move again. When the battle ends a banner offers **FLY AGAIN** or **MAIN MENU**.
 
 ## AI
 

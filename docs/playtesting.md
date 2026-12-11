@@ -11,7 +11,7 @@ pnpm build
 pnpm dev
 ```
 
-`pnpm dev` is the documented command that starts the web game (usually `http://localhost:5173`). `?battle=1v1`, `?battle=2v2` or `?battle=4v4` skips the picker.
+`pnpm dev` is the documented command that starts the web game (usually `http://localhost:5173`). `?battle=1v1`, `?battle=2v2` or `?battle=4v4` skips the title screen.
 
 DEBUG (optional, not the player UI): tap **DEBUG** under MENU or open `http://localhost:5173/?debug=1`. `?aiDebug=1` still works. Checkboxes cover axial hexes, aircraft IDs, heading, altitude + visual scale, execution step, RNG seed, presentation seed, front paths, terrain regions, particle counts and the AI's evaluation of the position.
 
@@ -24,9 +24,9 @@ DEBUG (optional, not the player UI): tap **DEBUG** under MENU or open `http://lo
 - After every move, each gun with an enemy in its lane fires and hits: 1 damage, 2 from behind. Every type has 3 hits.
 - Clouds (white banks) block every shot into, out of or through them. A move that starts in a cloud must end outside it; the dock says "☁ hidden in cloud" when a picked move ends in one.
 - A short banner says when it is your move and when the enemy flies several in a row. **INFO** shows the selected aircraft, both rosters with hearts, and a log of the last exchange.
-- **Campaign:** New campaign → briefing (enemy flight, choose your pilots) → TAKE OFF → the banner after the sortie names who scored and who was lost → CONTINUE to the next briefing. Five sorties, then a summary. BATTLES leaves; Continue campaign resumes at the next unflown sortie.
-- Victory: every enemy shot down or off the map. A banner offers **FLY AGAIN** (same battle, new layout) or **BATTLES**.
-- Drag the map to pan only after zooming in. At FIT the whole board is visible. Use **MENU** for **+ / − / FIT**, RESTART, BATTLES, HOW TO PLAY, SOUND and DEBUG (pinch and the wheel also zoom).
+- **Campaign:** New campaign → briefing (enemy flight, choose your pilots) → TAKE OFF → the banner after the sortie names who scored and who was lost → CONTINUE to the next briefing. Five sorties, then a summary. MAIN MENU leaves; Continue campaign resumes at the next unflown sortie.
+- Victory: every enemy shot down or off the map. A banner offers **FLY AGAIN** (same battle, new layout) or **MAIN MENU**.
+- Drag the map to pan only after zooming in. At FIT the whole board is visible. Use **MENU** for **+ / − / FIT**, RESTART, MAIN MENU, HOW TO PLAY, SOUND and DEBUG (pinch and the wheel also zoom).
 
 ## Playtest checklist
 
@@ -39,9 +39,9 @@ Work through these on desktop mouse and on a landscape phone.
 - [ ] Clouds read clearly on the map; shots into, out of and through them never happen, and lanes stop at them.
 - [ ] Ghost hints match what happens: ✛ moves fire, ! moves get fired on, ⚠ moves get punished if the enemy wants to.
 - [ ] The enemy's runs of moves are announced and easy to follow.
-- [ ] Victory, defeat, FLY AGAIN and BATTLES work. Changing battle does not leave a stray tap on the map.
+- [ ] Victory, defeat, FLY AGAIN and MAIN MENU work. Changing battle does not leave a stray tap on the map.
 - [ ] A campaign can be played through all five sorties; damage, victories, losses and rookies carry over, and Continue campaign survives a page reload.
-- [ ] Phone landscape: picker, board, dock and FLY are usable without hover, right-click or a keyboard.
+- [ ] Phone landscape: title screen, quick battle page, board, dock and FLY are usable without hover, right-click or a keyboard.
 - [ ] Low altitude draws larger than high altitude (ALT 0 biggest, ALT 4 smallest).
 - [ ] After the first tap, a vintage machine-gun sample and a quiet engine loop play (synthesized fallback if the browser blocks audio).
 

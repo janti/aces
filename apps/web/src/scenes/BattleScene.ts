@@ -53,6 +53,7 @@ import { AIRCRAFT_TEXTURE_MANIFEST, textureUrlForType } from "../aircraft-visual
 import { interpolateSpriteScale, spriteScaleForAltitude } from "../altitude-presentation";
 import { AudioManager, panForWorldX } from "../audio";
 import { CloudShadows } from "../cloud-shadows";
+import { TitleMusic } from "../title-music";
 import { DUEL_CLOUD_STYLE, drawDuelClouds } from "../duel-clouds-view";
 import { drawBattlefield, NML_OVERLAY_TEXTURE, paintNoMansLandOverlay } from "../battlefield";
 import {
@@ -157,6 +158,8 @@ export class BattleScene extends Scene {
   private campaignFlight: string[] = [];
   private sortieVictories: Record<string, number> = {};
   private sortieRecorded = false;
+  /** Theme song on the title screen and briefings; fades out when a battle starts. */
+  private readonly music = new TitleMusic();
   private aiDifficulty: AiDifficulty = 3;
   private battle: BattleState = createEmptyBoard();
   /** Air chess rules state once a battle is loaded. `battle` mirrors `duel.battle`. */
@@ -287,6 +290,7 @@ export class BattleScene extends Scene {
     this.bindHelp();
     this.bindMatchBanner();
     this.bindCampaign();
+    this.bindMenuPages();
     this.renderScenarioRosters();
     this.refreshDebugPresentation();
 
@@ -570,23 +574,43 @@ export class BattleScene extends Scene {
   }
 
   private bindSoundButton(): void {
-    const button = document.getElementById("sound-btn");
-    if (!(button instanceof HTMLButtonElement)) {
-      return;
-    }
+    const buttons = ["sound-btn", "title-sound-btn"]
+      .map((id) => document.getElementById(id))
+      .filter((button): button is HTMLButtonElement => button instanceof HTMLButtonElement);
     const sync = (): void => {
       const on = !this.audio.isMuted;
-      button.textContent = on ? "SOUND ON" : "SOUND OFF";
-      button.setAttribute("aria-pressed", on ? "true" : "false");
+      for (const button of buttons) {
+        button.textContent = on ? "SOUND ON" : "SOUND OFF";
+        button.setAttribute("aria-pressed", on ? "true" : "false");
+      }
+      this.music.setMuted(!on);
     };
     sync();
-    button.onclick = (event) => {
-      event.stopPropagation();
-      this.audio.setMuted(!this.audio.isMuted);
-      void this.unlockAudio();
-      sync();
-    };
+    for (const button of buttons) {
+      button.onclick = (event) => {
+        event.stopPropagation();
+        this.audio.setMuted(!this.audio.isMuted);
+        void this.unlockAudio();
+        sync();
+      };
+    }
     this.syncSoundButton = sync;
+    // Browsers only allow music after a gesture: any tap or key on the menus starts it.
+    const onGesture = (): void => {
+      if (document.body.classList.contains("picking-scenario")) {
+        this.music.request();
+      }
+    };
+    window.addEventListener("pointerdown", onGesture);
+    window.addEventListener("keydown", onGesture);
+    this.events.once("shutdown", () => {
+      window.removeEventListener("pointerdown", onGesture);
+      window.removeEventListener("keydown", onGesture);
+      this.music.stop();
+    });
+    if (document.body.classList.contains("picking-scenario")) {
+      this.music.request();
+    }
   }
 
   private syncSoundButton: () => void = () => undefined;
@@ -820,6 +844,75 @@ export class BattleScene extends Scene {
     this.syncCampaignPicker();
   }
 
+  private bindMenuPages(): void {
+    const quick = document.getElementById("quick-battle-btn");
+    if (quick instanceof HTMLButtonElement) {
+      quick.onclick = (event) => {
+        event.stopPropagation();
+        this.setMenuPage("battles");
+      };
+    }
+    const back = document.getElementById("menu-back-btn");
+    if (back instanceof HTMLButtonElement) {
+      back.onclick = (event) => {
+        event.stopPropagation();
+        this.setMenuPage("main");
+      };
+    }
+    this.setMenuPage("main");
+  }
+
+  /** Title screen page: the main menu or the quick-battle cards. */
+  private setMenuPage(page: "main" | "battles"): void {
+    const picker = document.getElementById("scenario-picker");
+    if (picker !== null) {
+      picker.dataset.page = page;
+    }
+    document.body.dataset.menuPage = page;
+  }
+
+  /** One sprite per aircraft in the top bar, greyed out once it is out of the fight. */
+  private renderScoreboard(): void {
+    const board = document.getElementById("scoreboard");
+    if (board === null) {
+      return;
+    }
+    board.hidden = false;
+    for (const side of ["allied", "central"] as const) {
+      const root = document.getElementById(`score-${side}`);
+      if (root === null) {
+        continue;
+      }
+      root.replaceChildren(
+        ...this.battle.aircraft
+          .filter((aircraft) => aircraft.side === side)
+          .map((aircraft) => {
+            const image = document.createElement("img");
+            image.src = textureUrlForType(aircraft.typeId) ?? "";
+            image.alt = this.callsignOf(aircraft.id);
+            image.title = this.pilotOf(aircraft.id)?.name ?? this.callsignOf(aircraft.id);
+            image.dataset.aircraftId = aircraft.id;
+            return image;
+          }),
+      );
+    }
+    this.updateScoreboard();
+  }
+
+  private updateScoreboard(): void {
+    for (const image of document.querySelectorAll<HTMLImageElement>("#scoreboard img")) {
+      const aircraft = getAircraft(this.battle, image.dataset.aircraftId ?? "");
+      image.classList.toggle(
+        "out",
+        aircraft === undefined || aircraft.destroyed || aircraft.disengaged,
+      );
+    }
+    const round = document.getElementById("score-round");
+    if (round !== null) {
+      round.textContent = `Round ${String(this.duel?.round ?? 1)}`;
+    }
+  }
+
   private startNewCampaign(): void {
     this.campaign = createCampaign(nextBattleSeed(), this.aiDifficulty);
     this.saveCampaign();
@@ -861,6 +954,7 @@ export class BattleScene extends Scene {
     }
     this.campaignMode = false;
     document.body.classList.add("picking-scenario");
+    this.music.request();
     document.body.classList.remove("match-victory", "match-defeat", "match-draw");
     this.syncMatchBanner();
     this.campaignFlight = defaultFlyers(this.campaign);
@@ -1022,6 +1116,7 @@ export class BattleScene extends Scene {
     }, 300);
     this.setCampaignPanelOpen(false);
     document.body.classList.remove("picking-scenario");
+    this.music.stop();
     this.loadBattle();
     void this.unlockAudio();
   }
@@ -1116,6 +1211,7 @@ export class BattleScene extends Scene {
     if (battle !== null && isScenarioKind(battle)) {
       this.scenario = battle;
       document.body.classList.remove("picking-scenario");
+      this.music.stop();
       this.loadBattle();
     }
   }
@@ -1127,7 +1223,9 @@ export class BattleScene extends Scene {
     this.campaignMode = false;
     this.setCampaignPanelOpen(false);
     this.syncCampaignPicker();
+    this.setMenuPage("main");
     document.body.classList.add("picking-scenario");
+    this.music.request();
     document.body.classList.remove(
       "phase-executing",
       "match-victory",
@@ -1191,6 +1289,7 @@ export class BattleScene extends Scene {
       this.suppressBoardSelect = false;
     }, 300);
     document.body.classList.remove("picking-scenario");
+    this.music.stop();
     this.loadBattle();
     // The scenario tap is a user gesture: start audio right away instead of on the first board tap.
     void this.unlockAudio();
@@ -1240,6 +1339,7 @@ export class BattleScene extends Scene {
     this.selectPlayerAircraft();
 
     this.createAircraftViews();
+    this.renderScoreboard();
     this.drawTerrain();
     drawDuelClouds(this.cloudLayer, this.duel.clouds, HEX_SIZE);
     this.cloudShadows?.rebuild(visualTerrainBounds(this.bounds), this.battle.seed);
@@ -2434,6 +2534,7 @@ export class BattleScene extends Scene {
   }
 
   private updateHud(): void {
+    this.updateScoreboard();
     const result = evaluateBattle(this.battle, PLAYER_SIDE);
     const finished = this.matchFinished();
     const playerTurn = this.duelPlayerMovableIds().size > 0;

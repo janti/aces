@@ -39,9 +39,9 @@ Open the address Vite prints (usually `http://localhost:5173`).
 
 ## How to play
 
-<img src="docs/images/menu.jpg" alt="Battle picker: opponent 1-5 and three battles" width="420" align="right">
+<img src="docs/images/menu.jpg" alt="Title screen: dusk dogfight over the front, with New campaign, Quick battle and How to play" width="420" align="right">
 
-1. **Pick an opponent and a battle.** Opponents run from **1 Easy** to **5 Ace**. **Duel** is a 1v1 Camel against an Albatros. **Patrol** is a mixed 2v2 (Camel and SPAD against Albatros and Dr.I). **Squadron** is the full 4v4 (three Camels and a SPAD against three Albatroses and a Dr.I). You fly the allied side from the south.
+1. **Pick an opponent and a battle.** The title screen offers **New campaign** (or **Continue campaign**), **Quick battle** and **How to play**; enemy pilots run from **Easy** to **Ace**. In Quick battle, **Duel** is a 1v1 Camel against an Albatros. **Patrol** is a mixed 2v2 (Camel and SPAD against Albatros and Dr.I). **Squadron** is the full 4v4 (three Camels and a SPAD against three Albatroses and a Dr.I). You fly the allied side from the south.
 2. **Choose who flies.** On your move, tap any of your aircraft that has not flown this round.
 3. **Tap a ghost.** One ghost per legal maneuver, at its end pose; ▲ / ▼ mark climbs and dives. The picked ghost turns gold and the dock says what it leads to. Tap it again (or **FLY**) to fly it; **CANCEL** takes the pick back.
 4. **Watch the answer.** The enemy flies one aircraft back, and so on. When one side has flown everything in a round, the other flies its remaining aircraft in a row.
@@ -62,7 +62,7 @@ Open the address Vite prints (usually `http://localhost:5173`).
 
 ### Camera, sound and controls
 
-The **action camera** frames every living aircraft and follows the moves. Zooming or panning (MENU **+ / −**, pinch, wheel, drag) takes manual control, and **FIT** hands it back. Sound starts when you pick a battle; MENU **SOUND ON/OFF** toggles it. MENU also has **RESTART**, **BATTLES** and **HOW TO PLAY**; **INFO** shows the selected aircraft, both rosters and a log of the last exchange.
+The **action camera** frames every living aircraft and follows the moves. Zooming or panning (MENU **+ / −**, pinch, wheel, drag) takes manual control, and **FIT** hands it back. Sound starts when you pick a battle; MENU **SOUND ON/OFF** toggles it. MENU also has **RESTART**, **MAIN MENU** and **HOW TO PLAY**; **INFO** shows the selected aircraft, both rosters and a log of the last exchange. The bar at the top counts both flights and the round.
 
 Play is tap-first: no hover, right-click or keyboard needed. Optional desktop shortcuts:
 
@@ -80,7 +80,7 @@ Playtest notes and checklist: [`docs/playtesting.md`](docs/playtesting.md).
 
 | Query         | Effect                                             |
 | ------------- | -------------------------------------------------- |
-| `?battle=4v4` | Skip the picker (`1v1`, `2v2` or `4v4`)            |
+| `?battle=4v4` | Skip the title screen (`1v1`, `2v2` or `4v4`)      |
 | `?debug=1`    | Debug overlay (hexes, IDs, seed, AI evaluation...) |
 | `?aiDebug=1`  | AI evaluation                                      |
 
