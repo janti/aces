@@ -42,13 +42,6 @@ button {
   max-width: min(52vw, 360px);
 }
 
-#title {
-  font-size: 18px;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  margin-top: 8px;
-}
-
 #hud-header {
   display: flex;
   align-items: center;
@@ -109,17 +102,12 @@ button {
 #order-roster,
 #aircraft-stats,
 #maneuver-preview,
-#firing-readout,
-#selection-readout {
+#firing-readout {
   margin-top: 6px;
   font-size: 15px;
   line-height: 1.35;
   font-family: ui-monospace, Consolas, monospace;
   white-space: pre-line;
-}
-
-#selection-readout {
-  color: #f3e6c4;
 }
 
 #order-roster,
@@ -185,13 +173,10 @@ button {
 #camera-controls button,
 #hud-toggle,
 #chrome-toggle,
-#fire-btn,
 #undo-order-btn,
 #execute-btn,
 #scenario-picker-actions button,
-#scenario-difficulty button,
-.maneuver-btn,
-#debug-demos button {
+#scenario-difficulty button {
   pointer-events: auto;
   min-height: 44px;
   border: 1px solid #c4a35a;
@@ -213,7 +198,6 @@ button {
 
 #chrome-buttons button.selected,
 #camera-controls button.selected,
-.maneuver-btn.selected,
 #scenario-picker-actions button.selected,
 #scenario-picker-actions button:active,
 #scenario-difficulty button.selected,
@@ -223,8 +207,7 @@ button {
 }
 
 #chrome-buttons button:disabled,
-#execute-btn:disabled,
-.maneuver-btn:disabled {
+#execute-btn:disabled {
   opacity: 0.45;
 }
 
@@ -264,49 +247,6 @@ button {
   color: #f3e6c4;
 }
 
-#maneuver-selector {
-  position: fixed;
-  inset: 0;
-  z-index: 4;
-  pointer-events: none;
-}
-
-#maneuver-selector[hidden] {
-  display: none;
-}
-
-.maneuver-radial-btn {
-  position: absolute;
-  pointer-events: auto;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 0;
-  min-width: 44px;
-  min-height: 44px;
-  border: 1px solid #c4a35a;
-  border-radius: 50%;
-  background: rgb(46 42 32 / 94%);
-  color: #efe6d2;
-  box-shadow: 0 1px 4px rgb(0 0 0 / 35%);
-  line-height: 1;
-}
-
-.maneuver-radial-btn.selected {
-  background: #c4a35a;
-  color: #1b2430;
-}
-
-.maneuver-radial-btn.blocked {
-  opacity: 0.45;
-}
-
-.maneuver-icon {
-  font-size: 18px;
-  line-height: 1;
-}
-
-#fire-btn,
 #undo-order-btn,
 #execute-btn {
   flex: 0 0 auto;
@@ -325,37 +265,8 @@ button {
   border: 1px solid #c4a35a;
 }
 
-#undo-order-btn:disabled,
-#fire-btn:disabled {
+#undo-order-btn:disabled {
   opacity: 0.45;
-}
-
-/* Fire discipline: ALL = shoot at every chance, AIMED = hold snapshots, save ammo. */
-#fire-btn {
-  min-width: 72px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 2px;
-  background: rgb(46 42 32 / 92%);
-  color: #efe6d2;
-  font-size: 12px;
-}
-
-#fire-mode {
-  font-size: 15px;
-  letter-spacing: 0.06em;
-  color: #e8c97a;
-}
-
-#fire-btn.aimed {
-  background: #5a3a2a;
-  border-color: #e8a060;
-}
-
-#fire-btn.aimed #fire-mode {
-  color: #ffd7a0;
 }
 
 #execute-btn {
@@ -385,11 +296,6 @@ body.phase-executing #dock-status {
   opacity: 0.42;
 }
 
-body.phase-executing #maneuver-selector {
-  opacity: 0;
-  pointer-events: none;
-}
-
 #scenario-picker {
   display: none;
   position: absolute;
@@ -408,8 +314,7 @@ body.picking-scenario #scenario-picker {
 body.picking-scenario #hud,
 body.picking-scenario #planning-dock,
 body.picking-scenario #chrome,
-body.picking-scenario #debug-panel,
-body.picking-scenario #maneuver-selector {
+body.picking-scenario #debug-panel {
   visibility: hidden;
 }
 
@@ -426,15 +331,6 @@ body.picking-scenario #maneuver-selector {
   color: #f3e6c4;
   font-family: Georgia, "Times New Roman", serif;
   font-size: 22px;
-  letter-spacing: 0.03em;
-  text-align: center;
-}
-
-#scenario-difficulty-label {
-  margin-bottom: 8px;
-  color: #d5ddd6;
-  font-family: Georgia, "Times New Roman", serif;
-  font-size: 15px;
   letter-spacing: 0.03em;
   text-align: center;
 }
@@ -554,19 +450,6 @@ body.picking-scenario #maneuver-selector {
   color: #9eb0a6;
 }
 
-#debug-demos {
-  display: flex;
-  gap: 6px;
-  margin-top: 10px;
-}
-
-#debug-demos button {
-  flex: 1;
-  min-height: 36px;
-  padding: 6px 8px;
-  font-size: 12px;
-}
-
 body.hud-collapsed #hud-body {
   display: none;
 }
@@ -575,8 +458,6 @@ body.chrome-collapsed #chrome-body {
   display: none;
 }
 
-body[data-layout="phone-landscape"] #title,
-body[data-layout="phone-landscape"] #selection-readout,
 body[data-layout="phone-landscape"] #maneuver-preview,
 body[data-layout="phone-landscape"] #order-roster,
 body[data-layout="phone-landscape"] #asset-credits {
@@ -659,10 +540,6 @@ body[data-layout="phone-landscape"] #dock-order {
   font-size: 12px;
 }
 
-body[data-layout="phone-landscape"] .maneuver-radial-btn {
-  font-size: 11px;
-}
-
 body[data-layout="tablet"] #hud,
 body[data-layout="desktop"] #hud {
   left: max(10px, env(safe-area-inset-left));
@@ -689,12 +566,6 @@ body[data-layout="desktop"].hud-collapsed #hud {
   max-height: none;
   padding: 6px 6px 6px 10px;
   overflow: visible;
-}
-
-body[data-layout="tablet"] #title,
-body[data-layout="desktop"] #title {
-  font-size: 13px;
-  letter-spacing: 0.08em;
 }
 
 body[data-layout="tablet"] #chrome,
@@ -751,9 +622,7 @@ body[data-layout="desktop"] #aircraft-stats,
 body[data-layout="tablet"] #maneuver-preview,
 body[data-layout="desktop"] #maneuver-preview,
 body[data-layout="tablet"] #firing-readout,
-body[data-layout="desktop"] #firing-readout,
-body[data-layout="tablet"] #selection-readout,
-body[data-layout="desktop"] #selection-readout {
+body[data-layout="desktop"] #firing-readout {
   margin-top: 4px;
   font-size: 13px;
   line-height: 1.3;
@@ -769,8 +638,478 @@ body[data-layout="desktop"] #planning-dock,
 body[data-layout="tablet"] #planning-dock {
   left: max(8px, env(safe-area-inset-left));
 }
+/* ---------------------------------------------------------------- battle picker */
 
-/* Duel ("air chess") mode: no fire discipline, every gun shoots when it can. */
-body.mode-duel #fire-btn {
+#scenario-picker-card {
+  width: min(94vw, 720px);
+  max-height: calc(100dvh - 32px);
+  overflow: auto;
+  padding: 22px 20px 16px;
+  background: linear-gradient(180deg, rgb(196 163 90 / 10%), rgb(0 0 0 / 0%) 120px), #1b2430;
+  box-shadow: 0 18px 48px rgb(0 0 0 / 45%);
+}
+
+#game-title {
+  color: #f3e6c4;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 30px;
+  letter-spacing: 0.12em;
+  text-align: center;
+  text-transform: uppercase;
+}
+
+#game-tagline {
+  margin: 4px 0 16px;
+  color: #c4bda8;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 15px;
+  font-style: italic;
+  text-align: center;
+}
+
+.picker-label {
+  margin: 4px 0 8px;
+  color: #d5ddd6;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 13px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+#scenario-picker-actions {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+#scenario-picker-actions button {
+  min-height: 150px;
+  padding: 12px;
+  align-items: stretch;
+  justify-content: flex-start;
+  text-align: left;
+  transition:
+    transform 120ms ease,
+    border-color 120ms ease,
+    background 120ms ease;
+}
+
+#scenario-picker-actions button:hover,
+#scenario-picker-actions button:focus-visible {
+  transform: translateY(-2px);
+  border-color: #f3e6c4;
+  background: #48503f;
+}
+
+.scenario-size {
+  color: #e8c97a;
+  font-size: 14px;
+  letter-spacing: 0.1em;
+}
+
+.scenario-roster {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 44px;
+  margin: 4px 0;
+}
+
+.roster-side {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0;
+}
+
+.roster-side img {
+  width: 34px;
+  height: 34px;
+  margin: -2px;
+  filter: drop-shadow(0 2px 2px rgb(0 0 0 / 50%));
+}
+
+.roster-side.allied img {
+  transform: rotate(-90deg);
+}
+
+.roster-side.central img {
+  transform: rotate(90deg);
+}
+
+.roster-vs {
+  padding: 0 4px;
+  color: #c4bda8;
+  font-size: 12px;
+  font-style: italic;
+}
+
+#picker-footer {
+  display: flex;
+  justify-content: center;
+  margin-top: 14px;
+}
+
+#picker-help-btn,
+#help-close-btn,
+#match-actions button {
+  min-height: 44px;
+  padding: 8px 18px;
+  border: 1px solid #c4a35a;
+  border-radius: 6px;
+  background: #3a4034;
+  color: #efe6d2;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 15px;
+  letter-spacing: 0.06em;
+  cursor: pointer;
+}
+
+/* ---------------------------------------------------------------- help */
+
+#help-panel {
+  position: absolute;
+  inset: 0;
+  z-index: 7;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: rgb(13 20 24 / 72%);
+}
+
+#help-panel[hidden] {
   display: none;
+}
+
+#help-card {
+  width: min(94vw, 640px);
+  max-height: calc(100dvh - 32px);
+  overflow: auto;
+  padding: 18px 20px 16px;
+  border: 1px solid #c4a35a;
+  border-radius: 12px;
+  background: #1b2430;
+  color: #e6e0d0;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 15px;
+  line-height: 1.4;
+}
+
+#help-title {
+  color: #f3e6c4;
+  font-size: 22px;
+  letter-spacing: 0.04em;
+}
+
+#help-rules {
+  margin: 10px 0 4px;
+  padding-left: 22px;
+}
+
+#help-rules li {
+  margin-bottom: 6px;
+}
+
+#help-rules b {
+  color: #f3e6c4;
+}
+
+.help-heading {
+  margin: 12px 0 6px;
+  color: #d5ddd6;
+  font-size: 13px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+#help-legend {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 4px 12px;
+}
+
+.legend-mark {
+  display: inline-flex;
+  width: 24px;
+  height: 24px;
+  margin-right: 6px;
+  align-items: center;
+  justify-content: center;
+  border: 2px solid currentcolor;
+  border-radius: 50%;
+  font-size: 14px;
+  vertical-align: middle;
+}
+
+.legend-mark.shoot {
+  color: #9fe07a;
+}
+
+.legend-mark.danger {
+  color: #e0533f;
+}
+
+.legend-mark.trade {
+  color: #e8a060;
+}
+
+.legend-mark.threat {
+  color: #f09a3e;
+}
+
+.legend-mark.reach {
+  border: 0;
+  border-radius: 4px;
+  background: rgb(240 154 62 / 45%);
+}
+
+#help-aircraft {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 8px;
+}
+
+.guide-card {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  padding: 8px;
+  border: 1px solid rgb(196 163 90 / 45%);
+  border-radius: 8px;
+  background: rgb(255 255 255 / 3%);
+}
+
+.guide-card img {
+  width: 56px;
+  height: 56px;
+  flex: 0 0 auto;
+  transform: rotate(-90deg);
+  filter: drop-shadow(0 2px 2px rgb(0 0 0 / 50%));
+}
+
+.guide-name {
+  color: #f3e6c4;
+  font-size: 16px;
+}
+
+.guide-role {
+  font-size: 13px;
+  color: #e8c97a;
+}
+
+.guide-moves {
+  margin-top: 2px;
+  font-size: 12px;
+  color: #b8b2a0;
+}
+
+#help-close-btn {
+  display: block;
+  margin: 14px auto 0;
+  background: #c4a35a;
+  color: #2a2416;
+}
+
+body.help-open #planning-dock,
+body.help-open #chrome {
+  visibility: hidden;
+}
+
+/* ---------------------------------------------------------------- match end */
+
+#match-banner {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  background: radial-gradient(ellipse at center, rgb(13 20 24 / 55%), rgb(13 20 24 / 0%) 70%);
+}
+
+#match-banner[hidden] {
+  display: none;
+}
+
+#match-card {
+  pointer-events: auto;
+  padding: 18px 26px 16px;
+  border: 1px solid #c4a35a;
+  border-radius: 12px;
+  background: rgb(27 36 48 / 94%);
+  text-align: center;
+  box-shadow: 0 18px 48px rgb(0 0 0 / 45%);
+  animation: banner-in 360ms ease-out;
+}
+
+#match-title {
+  color: #f3e6c4;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 38px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
+body.match-victory #match-title {
+  color: #e8c97a;
+}
+
+body.match-defeat #match-title {
+  color: #e8a090;
+}
+
+#match-detail {
+  margin: 6px 0 14px;
+  color: #d5ddd6;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 15px;
+}
+
+#match-actions {
+  display: flex;
+  gap: 10px;
+  justify-content: center;
+}
+
+#again-btn {
+  background: #c4a35a;
+  color: #2a2416;
+}
+
+@keyframes banner-in {
+  from {
+    opacity: 0;
+    transform: scale(0.92);
+  }
+}
+
+/* ---------------------------------------------------------------- turn toast */
+
+#turn-toast {
+  position: absolute;
+  left: 50%;
+  top: 18%;
+  z-index: 4;
+  padding: 8px 22px;
+  border: 1px solid #c4a35a;
+  border-radius: 999px;
+  background: rgb(27 36 48 / 90%);
+  color: #f3e6c4;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 20px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  transform: translate(-50%, -8px);
+}
+
+#turn-toast.show {
+  animation: toast 1.6s ease-out forwards;
+}
+
+@keyframes toast {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -8px);
+  }
+  12%,
+  70% {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, 0);
+  }
+}
+
+/* ---------------------------------------------------------------- HUD and dock */
+
+.hud-heading {
+  margin-top: 10px;
+  color: #c4bda8;
+  font-size: 11px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+#aircraft-role {
+  margin-top: 2px;
+  color: #e8c97a;
+  font-size: 13px;
+  line-height: 1.3;
+}
+
+#maneuver-preview {
+  font-size: 13px;
+}
+
+#phase-chip {
+  transition: background 160ms ease;
+}
+
+body.turn-enemy #phase-chip {
+  border-color: #e0533f;
+  background: #e8a090;
+  color: #3a1810;
+}
+
+body.turn-enemy #dock-status {
+  border-color: #e0533f;
+}
+
+#execute-btn:not(:disabled) {
+  animation: fly-ready 1.4s ease-in-out infinite;
+}
+
+@keyframes fly-ready {
+  50% {
+    box-shadow: 0 0 0 4px rgb(232 201 122 / 35%);
+  }
+}
+
+body[data-layout="phone-landscape"] #scenario-picker-actions button {
+  min-height: 112px;
+}
+
+body[data-layout="phone-landscape"] #game-title {
+  font-size: 22px;
+}
+
+body[data-layout="phone-landscape"] #game-tagline {
+  margin-bottom: 8px;
+}
+
+body[data-layout="phone-landscape"] .hud-heading,
+body[data-layout="phone-landscape"] #aircraft-role {
+  display: none;
+}
+
+@media (max-width: 560px) {
+  #scenario-picker-actions {
+    grid-template-columns: 1fr;
+  }
+
+  #scenario-picker-actions button {
+    min-height: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #execute-btn:not(:disabled),
+  #match-card,
+  #turn-toast.show {
+    animation: none;
+  }
+
+  #turn-toast.show {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
 }

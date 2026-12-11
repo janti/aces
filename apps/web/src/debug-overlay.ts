@@ -3,9 +3,6 @@ export const DEBUG_FLAG_KEYS = [
   "ids",
   "heading",
   "altitude",
-  "energy",
-  "paths",
-  "arcs",
   "step",
   "seed",
   "visual",
@@ -24,16 +21,13 @@ export const DEBUG_FLAG_LABELS: Record<DebugFlagKey, string> = {
   ids: "Aircraft IDs",
   heading: "Heading",
   altitude: "Altitude",
-  energy: "Energy",
-  paths: "Planned paths",
-  arcs: "All firing arcs",
   step: "Execution step",
   seed: "RNG seed",
   visual: "Presentation seed",
   front: "Front paths",
   terrain: "Terrain regions",
   particles: "Particle counts",
-  ai: "AI scores",
+  ai: "AI evaluation",
 };
 
 const STORAGE_KEY = "aces-debug-flags";
@@ -45,9 +39,6 @@ export function emptyDebugFlags(overlay = false): DebugFlags {
     ids: false,
     heading: false,
     altitude: false,
-    energy: false,
-    paths: false,
-    arcs: false,
     step: false,
     seed: false,
     visual: false,
@@ -85,10 +76,7 @@ export function parseDebugQuery(search: string): Partial<DebugFlags> {
   return next;
 }
 
-export function mergeDebugFlags(
-  base: DebugFlags,
-  patch: Partial<DebugFlags>,
-): DebugFlags {
+export function mergeDebugFlags(base: DebugFlags, patch: Partial<DebugFlags>): DebugFlags {
   return { ...base, ...patch };
 }
 
@@ -139,7 +127,7 @@ export function isDebugFlagKey(value: string): value is DebugFlagKey {
 
 export function debugAircraftLine(
   flags: DebugFlags,
-  aircraft: { id: string; heading: number; altitude: number; energy: number },
+  aircraft: { id: string; heading: number; altitude: number },
   callsign: string,
   visualScale?: number,
 ): string {
@@ -155,9 +143,6 @@ export function debugAircraftLine(
     if (visualScale !== undefined) {
       parts.push(`SCALE ${visualScale.toFixed(2)}`);
     }
-  }
-  if (flags.energy) {
-    parts.push(`E${String(aircraft.energy)}`);
   }
   return parts.join(" ");
 }
@@ -251,4 +236,3 @@ export function bindDebugOverlay(
     },
   };
 }
-

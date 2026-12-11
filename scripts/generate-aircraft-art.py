@@ -7,7 +7,7 @@ rendered at 4x and downsampled for smooth edges.
 
     python scripts/generate-aircraft-art.py
 
-Writes apps/web/public/assets/aircraft/{camel,albatros}-top.png
+Writes apps/web/public/assets/aircraft/{camel,albatros,spad,fokker-dr1}-top.png
 """
 
 from __future__ import annotations
@@ -480,6 +480,179 @@ def albatros() -> None:
     finish(canvas, "albatros-top.png")
 
 
+def roundel_french(canvas: Image.Image, cx: float, cy: float, r: float) -> None:
+    """French cocarde: red outside, white, blue centre (reverse of the RFC roundel)."""
+    layer = new_layer()
+    draw = ImageDraw.Draw(layer)
+    for radius, colour in ((r, hexc("b3262a")), (r * 0.66, hexc("efeadb")), (r * 0.33, hexc("1f3768"))):
+        draw.ellipse((s(cx - radius), s(cy - radius), s(cx + radius), s(cy + radius)), fill=colour)
+    apply_noise(layer, layer.getchannel("A"), int(cx * 7 + cy), 10)
+    composite(canvas, layer)
+
+
+# ---------------------------------------------------------------- SPAD XIII
+
+
+def spad() -> None:
+    canvas = new_layer()
+    cy = SIZE / 2
+    camo = [hexc("4f5532"), hexc("7a5a36")]  # dark green and chestnut over beige
+
+    # Equal-span biplane: the lower wing sits almost exactly under the upper one.
+    wing(canvas, 296, 62, 430, 10, hexc("8a7d58"), 13, 12, shade=0.84)
+
+    # Squared tailplane.
+    tail_pts = [(84, cy - 70), (124, cy - 64), (132, cy - 18), (132, cy + 18), (124, cy + 64), (84, cy + 70), (78, cy + 58), (78, cy - 58)]
+    tail_mask = poly_mask(tail_pts)
+    tail_layer = new_layer()
+    fill_mask(tail_layer, tail_mask, gradient(hexc("8c8160"), hexc("c8bc94"), "x", 78, 132))
+    apply_noise(tail_layer, tail_mask, 23, 8)
+    lines(tail_layer, [(98, cy - 66, 98, cy + 66)], (0, 0, 0, 50), 1.2)
+    composite(canvas, shadow_from(tail_mask, (4, 6), 4, 100))
+    composite(canvas, clip(tail_layer, tail_mask))
+    composite(canvas, outline(tail_mask, (20, 14, 8, 210), 1.8))
+
+    # Deep, slab-sided fuselage with a blunt nose around the round radiator.
+    body = [(404, cy - 30), (414, cy - 20), (416, cy), (414, cy + 20), (404, cy + 30), (320, cy + 31), (230, cy + 24), (140, cy + 13), (90, cy + 6), (80, cy + 3), (80, cy - 3), (90, cy - 6), (140, cy - 13), (230, cy - 24), (320, cy - 31)]
+    body_mask = poly_mask(body)
+    body_layer = new_layer()
+    fill_mask(body_layer, body_mask, ridge_gradient(hexc("6a6044"), hexc("c9bb8e"), cy, 31))
+    apply_noise(body_layer, body_mask, 33, 9)
+    lines(body_layer, [(320, cy - 14, 96, cy - 4), (320, cy + 14, 96, cy + 4)], (0, 0, 0, 36), 1.1)
+    # Metal engine panels ahead of the cockpit, with louvres.
+    panel = poly_mask([(404, cy - 30), (340, cy - 30), (340, cy + 30), (404, cy + 30)])
+    fill_mask(body_layer, ImageChops.multiply(panel, body_mask), ridge_gradient(hexc("6e6c62"), hexc("c6c3b6"), cy, 31))
+    for k in range(5):
+        x = 350 + k * 10
+        lines(body_layer, [(x, cy - 22, x, cy - 12), (x, cy + 12, x, cy + 22)], (40, 38, 32, 120), 1.2)
+    composite(canvas, shadow_from(body_mask, (5, 7), 5, 120))
+    composite(canvas, clip(body_layer, body_mask))
+    composite(canvas, outline(body_mask, (20, 14, 8, 215), 2.0))
+
+    fin = new_layer()
+    ImageDraw.Draw(fin).rounded_rectangle((s(70), s(cy - 4), s(122), s(cy + 4)), radius=s(3), fill=hexc("3a3520"))
+    composite(canvas, fin)
+
+    # Upper wing: square tips, camouflaged.
+    wing(canvas, 314, 70, 446, 8, hexc("b4a57a"), 43, 14, camo=camo)
+
+    # Twin Vickers over the engine.
+    guns = new_layer()
+    draw = ImageDraw.Draw(guns)
+    for gy in (cy - 8, cy + 8):
+        draw.rounded_rectangle((s(318), s(gy - 3.4), s(398), s(gy + 3.4)), radius=s(2), fill=hexc("1d1d1b"))
+        draw.line((s(320), s(gy - 1.2), s(396), s(gy - 1.2)), fill=hexc("6a6a66"), width=s(1))
+    composite(canvas, guns)
+
+    pilot(canvas, 286)
+
+    for sign in (-1, 1):
+        roundel_french(canvas, 280, cy + sign * 172, 25)
+
+    # Two bays of struts each side: the SPAD's single-bay wing with intermediate bracing.
+    struts = new_layer()
+    for sign in (-1, 1):
+        for x in (258, 304):
+            ImageDraw.Draw(struts).ellipse((s(x - 2.5), s(cy + sign * 140 - 2.5), s(x + 2.5), s(cy + sign * 140 + 2.5)), fill=hexc("2a2416"))
+    composite(canvas, struts)
+
+    # Round frontal radiator and the geared prop's large hub.
+    radiator = ellipse_mask(418, cy, 9, 26)
+    rad_layer = new_layer()
+    fill_mask(rad_layer, radiator, ridge_gradient(hexc("4a4a44"), hexc("a8a69c"), cy, 26))
+    composite(canvas, clip(rad_layer, radiator))
+    composite(canvas, outline(radiator, (30, 28, 24, 170), 1.2))
+
+    propeller(canvas, 430, 60, hexc("7a5a36"))
+    finish(canvas, "spad-top.png")
+
+
+# ---------------------------------------------------------------- Fokker Dr.I
+
+
+def fokker_triplane() -> None:
+    canvas = new_layer()
+    cy = SIZE / 2
+    streak = hexc("5b5f36")  # streaked olive fabric
+
+    # Three stacked wings, each a little shorter going down; the lower two peek out
+    # ahead of and behind the top wing.
+    wing(canvas, 352, 46, 340, 14, hexc("4a4d2c"), 14, 9, shade=0.8)
+    wing(canvas, 294, 50, 380, 16, hexc("50532f"), 15, 10, shade=0.88)
+
+    tail_mask = poly_mask([(70, cy), (84, cy - 52), (110, cy - 64), (130, cy - 40), (132, cy), (130, cy + 40), (110, cy + 64), (84, cy + 52)])
+    tail_layer = new_layer()
+    fill_mask(tail_layer, tail_mask, gradient(hexc("4a4d2c"), hexc("6e7244"), "x", 70, 132))
+    apply_noise(tail_layer, tail_mask, 24, 10)
+    composite(canvas, shadow_from(tail_mask, (4, 6), 4, 100))
+    composite(canvas, clip(tail_layer, tail_mask))
+    composite(canvas, outline(tail_mask, (20, 14, 8, 210), 1.8))
+
+    # Short, stubby body.
+    body = [(384, cy - 30), (400, cy - 24), (404, cy), (400, cy + 24), (384, cy + 30), (310, cy + 27), (230, cy + 20), (150, cy + 11), (100, cy + 6), (88, cy + 3), (88, cy - 3), (100, cy - 6), (150, cy - 11), (230, cy - 20), (310, cy - 27)]
+    body_mask = poly_mask(body)
+    body_layer = new_layer()
+    fill_mask(body_layer, body_mask, ridge_gradient(hexc("3c3e22"), hexc("7c8048"), cy, 30))
+    # Brush-streaked dope: short dark diagonal strokes along the fabric.
+    rng = random.Random(9)
+    strokes = new_layer()
+    for _ in range(140):
+        x0 = rng.uniform(90, 380)
+        y0 = cy + rng.uniform(-30, 30)
+        lines(strokes, [(x0, y0, x0 + rng.uniform(10, 26), y0 + rng.uniform(-6, 6))], (30, 32, 14, rng.randint(30, 70)), 1.1)
+    composite(body_layer, clip(strokes, body_mask))
+    apply_noise(body_layer, body_mask, 34, 9)
+    composite(canvas, shadow_from(body_mask, (5, 7), 5, 120))
+    composite(canvas, clip(body_layer, body_mask))
+    composite(canvas, outline(body_mask, (20, 14, 8, 215), 2.0))
+
+    fin = new_layer()
+    ImageDraw.Draw(fin).rounded_rectangle((s(66), s(cy - 4), s(118), s(cy + 4)), radius=s(3), fill=hexc("efe9d8"))
+    composite(canvas, fin)
+
+    # Top wing: the widest, cantilever with rounded tips, streaked like the body.
+    top = wing(canvas, 318, 54, 410, 22, streak, 44, 12)
+    streaks = new_layer()
+    rng = random.Random(19)
+    for _ in range(220):
+        x0 = rng.uniform(264, 316)
+        y0 = cy + rng.uniform(-200, 200)
+        lines(streaks, [(x0, y0, x0 + rng.uniform(-8, 8), y0 + rng.uniform(8, 22))], (28, 30, 12, rng.randint(25, 60)), 1.2)
+    composite(canvas, clip(streaks, top))
+
+    # Rotary cowling (the iconic horseshoe front) and twin Spandaus.
+    cowl = ellipse_mask(394, cy, 20, 30)
+    cowl_layer = new_layer()
+    fill_mask(cowl_layer, cowl, ridge_gradient(hexc("5a5a54"), hexc("b8b6ac"), cy, 30))
+    lines(cowl_layer, [(386, cy - 26, 386, cy + 26)], (40, 38, 32, 120), 1.4)
+    composite(canvas, shadow_from(cowl, (3, 5), 3, 110))
+    composite(canvas, clip(cowl_layer, cowl))
+    composite(canvas, outline(cowl, (30, 28, 24, 170), 1.4))
+
+    guns = new_layer()
+    draw = ImageDraw.Draw(guns)
+    for gy in (cy - 7, cy + 7):
+        draw.rounded_rectangle((s(310), s(gy - 3), s(378), s(gy + 3)), radius=s(1.5), fill=hexc("1c1c1a"))
+        draw.line((s(312), s(gy - 1), s(376), s(gy - 1)), fill=hexc("62625d"), width=s(1))
+    composite(canvas, guns)
+
+    pilot(canvas, 276)
+
+    for sign in (-1, 1):
+        cross_pattee(canvas, 292, cy + sign * 160, 24)
+
+    # A single I-strut each side.
+    struts = new_layer()
+    for sign in (-1, 1):
+        ImageDraw.Draw(struts).rounded_rectangle((s(276), s(cy + sign * 128 - 3), s(312), s(cy + sign * 128 + 3)), radius=s(2), fill=hexc("2a2416"))
+    composite(canvas, struts)
+
+    propeller(canvas, 420, 52, hexc("8a6a40"))
+    finish(canvas, "fokker-dr1-top.png")
+
+
 if __name__ == "__main__":
     camel()
     albatros()
+    spad()
+    fokker_triplane()

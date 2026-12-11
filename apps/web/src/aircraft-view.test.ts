@@ -15,12 +15,18 @@ describe("aircraftChromeLayout", () => {
 
 describe("aircraftCallsign", () => {
   const roster = [
-    { id: "camel-1", side: "allied" as const },
-    { id: "albatros-1", side: "central" as const },
+    { id: "camel-1", side: "allied" as const, typeId: "sopwith-camel" },
+    { id: "albatros-1", side: "central" as const, typeId: "albatros-dv" },
+    { id: "camel-2", side: "allied" as const, typeId: "sopwith-camel" },
+    { id: "spad-1", side: "allied" as const, typeId: "spad-xiii" },
+    { id: "dr1-1", side: "central" as const, typeId: "fokker-dr1" },
   ];
 
-  it("numbers Camels and Albatros separately", () => {
+  it("numbers each type separately with its own letter", () => {
     expect(aircraftCallsign(roster[0]!, roster)).toBe("C1");
     expect(aircraftCallsign(roster[1]!, roster)).toBe("A1");
+    expect(aircraftCallsign(roster[2]!, roster)).toBe("C2");
+    expect(aircraftCallsign(roster[3]!, roster)).toBe("S1");
+    expect(aircraftCallsign(roster[4]!, roster)).toBe("D1");
   });
 });

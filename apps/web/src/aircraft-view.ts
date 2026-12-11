@@ -60,12 +60,17 @@ export function aircraftChromeLayout(visualScale: number): {
   };
 }
 
+/** Type letter plus a number among that side's aircraft of the same letter: C1, C2, S1, A1, D1. */
 export function aircraftCallsign(
-  aircraft: Pick<AircraftState, "id" | "side">,
-  roster: readonly Pick<AircraftState, "id" | "side">[],
+  aircraft: Pick<AircraftState, "id" | "side" | "typeId">,
+  roster: readonly Pick<AircraftState, "id" | "side" | "typeId">[],
 ): string {
-  const letter = aircraft.side === "allied" ? "C" : "A";
-  const index = roster.filter((entry) => entry.side === aircraft.side).findIndex((entry) => entry.id === aircraft.id);
+  const letterFor = (entry: Pick<AircraftState, "side" | "typeId">): string =>
+    visualForTypeId(entry.typeId).callsign ?? (entry.side === "allied" ? "C" : "A");
+  const letter = letterFor(aircraft);
+  const index = roster
+    .filter((entry) => entry.side === aircraft.side && letterFor(entry) === letter)
+    .findIndex((entry) => entry.id === aircraft.id);
   return `${letter}${String(index + 1)}`;
 }
 

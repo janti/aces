@@ -1,37 +1,67 @@
 import {
-  createAircraft,
   createBattle,
   createRng,
-  oddQOffsetToAxial,
   spawnForces,
   type BattleState,
+  type SpawnMember,
 } from "@aces/game-core";
-import { ALBATROS_DV, SOPWITH_CAMEL } from "@aces/game-data";
+import { ALBATROS_DV, FOKKER_DR1, SOPWITH_CAMEL, SPAD_XIII } from "@aces/game-data";
 import { BOARD_COLUMNS, BOARD_ROWS } from "./config";
 
-export type DebugBattleKind = "altitude" | "combat";
-
-export const SCENARIO_KINDS = ["1v1", "2v2", "duel", "duel3"] as const;
-
-/** Duel ("air chess") board: smaller, so the two aircraft meet within a few moves. */
-export const DUEL_BOARD = { columns: 16, rows: 12 } as const;
-/** 3v3 air chess: room for two flights of three without crowding. */
-export const DUEL3_BOARD = { columns: 20, rows: 14 } as const;
+export const SCENARIO_KINDS = ["1v1", "2v2", "4v4"] as const;
 export type ScenarioKind = (typeof SCENARIO_KINDS)[number];
 
-/** Air chess scenarios use the alternating duel rules instead of simultaneous turns. */
-export function isDuelScenario(kind: ScenarioKind | undefined): boolean {
-  return kind === "duel" || kind === "duel3";
+export interface ScenarioDefinition {
+  readonly kind: ScenarioKind;
+  readonly name: string;
+  readonly columns: number;
+  readonly rows: number;
+  /** Allied type ids, in callsign order. */
+  readonly allied: readonly string[];
+  readonly central: readonly string[];
+}
+
+/** Boards grow with the flights, so both sides meet within a few moves. */
+export const SCENARIOS: Readonly<Record<ScenarioKind, ScenarioDefinition>> = {
+  "1v1": {
+    kind: "1v1",
+    name: "Duel",
+    columns: 16,
+    rows: 12,
+    allied: [SOPWITH_CAMEL.id],
+    central: [ALBATROS_DV.id],
+  },
+  "2v2": {
+    kind: "2v2",
+    name: "Patrol",
+    columns: 18,
+    rows: 13,
+    allied: [SOPWITH_CAMEL.id, SPAD_XIII.id],
+    central: [ALBATROS_DV.id, FOKKER_DR1.id],
+  },
+  "4v4": {
+    kind: "4v4",
+    name: "Squadron",
+    columns: 22,
+    rows: 15,
+    allied: [SOPWITH_CAMEL.id, SOPWITH_CAMEL.id, SOPWITH_CAMEL.id, SPAD_XIII.id],
+    central: [ALBATROS_DV.id, ALBATROS_DV.id, ALBATROS_DV.id, FOKKER_DR1.id],
+  },
+};
+
+export function isScenarioKind(value: string): value is ScenarioKind {
+  return (SCENARIO_KINDS as readonly string[]).includes(value);
 }
 
 let battleSerial = 0;
 
-/** Fresh seed for a new layout. Combat still uses BattleState.seed. */
+/** Fresh seed for a new layout. */
 export function nextBattleSeed(): number {
   battleSerial += 1;
   return (Date.now() + battleSerial * 1_000_003) >>> 0;
 }
 
+/** Placeholder board shown behind the battle picker. */
 export function createEmptyBoard(): BattleState {
   return createBattle({
     columns: BOARD_COLUMNS,
@@ -45,139 +75,47 @@ export function createPrototypeBattle(
   kind: ScenarioKind,
   seed: number = nextBattleSeed(),
 ): BattleState {
+  const scenario = SCENARIOS[kind];
   const rng = createRng(seed);
-  if (kind === "duel" || kind === "duel3") {
-    const board = kind === "duel" ? DUEL_BOARD : DUEL3_BOARD;
-    const forces = kind === "duel" ? oneVOneForces() : threeVThreeForces();
-    return createBattle({
-      columns: board.columns,
-      rows: board.rows,
-      seed,
-      aircraft: spawnForces(board.columns, board.rows, forces, rng),
-    });
-  }
-  const aircraft =
-    kind === "2v2"
-      ? spawnForces(BOARD_COLUMNS, BOARD_ROWS, twoVTwoForces(), rng)
-      : spawnForces(BOARD_COLUMNS, BOARD_ROWS, oneVOneForces(), rng);
-  return createBattle({
-    columns: BOARD_COLUMNS,
-    rows: BOARD_ROWS,
-    seed,
-    aircraft,
-  });
-}
-
-function oneVOneForces() {
-  return [
-    {
-      layout: "scatter" as const,
-      members: [camel("camel-1")],
-    },
-    {
-      layout: "scatter" as const,
-      members: [albatros("albatros-1")],
-    },
-  ];
-}
-
-function twoVTwoForces() {
-  return [
-    {
-      layout: "pair" as const,
-      members: [camel("camel-1"), camel("camel-2")],
-    },
-    {
-      layout: "pair" as const,
-      members: [albatros("albatros-1"), albatros("albatros-2")],
-    },
-  ];
-}
-
-function threeVThreeForces() {
-  return [
-    {
-      layout: "pair" as const,
-      members: [camel("camel-1"), camel("camel-2"), camel("camel-3")],
-    },
-    {
-      layout: "pair" as const,
-      members: [albatros("albatros-1"), albatros("albatros-2"), albatros("albatros-3")],
-    },
-  ];
-}
-
-function camel(id: string) {
-  return {
-    id,
-    side: "allied" as const,
-    typeId: SOPWITH_CAMEL.id,
-    altitude: 2,
-    energy: 2,
-    ammo: SOPWITH_CAMEL.maxAmmo,
+  // Flights of up to two (a lead and a wingman); bigger sides fly several flights.
+  const flights = (side: "allied" | "central", typeIds: readonly string[]) => {
+    const members = memberIds(typeIds).map((id, index): SpawnMember => ({
+      id,
+      side,
+      typeId: typeIds[index] ?? "",
+      altitude: 2,
+      energy: 2,
+      ammo: 10,
+    }));
+    const groups = [];
+    for (let index = 0; index < members.length; index += 2) {
+      const group = members.slice(index, index + 2);
+      groups.push({
+        layout: group.length === 1 ? ("scatter" as const) : ("pair" as const),
+        members: group,
+      });
+    }
+    return groups;
   };
-}
-
-function albatros(id: string) {
-  return {
-    id,
-    side: "central" as const,
-    typeId: ALBATROS_DV.id,
-    altitude: 2,
-    energy: 2,
-    ammo: ALBATROS_DV.maxAmmo,
-  };
-}
-
-/** Debug-only layout: five aircraft at ALT 0–4, spaced on the board. */
-export function createAltitudeDemoBattle(seed = 1): BattleState {
   return createBattle({
-    columns: BOARD_COLUMNS,
-    rows: BOARD_ROWS,
+    columns: scenario.columns,
+    rows: scenario.rows,
     seed,
-    aircraft: [0, 1, 2, 3, 4].map((altitude) =>
-      createAircraft({
-        id:
-          altitude % 2 === 0 ? `camel-alt-${String(altitude)}` : `albatros-alt-${String(altitude)}`,
-        side: altitude % 2 === 0 ? "allied" : "central",
-        typeId: altitude % 2 === 0 ? SOPWITH_CAMEL.id : ALBATROS_DV.id,
-        hex: oddQOffsetToAxial(8 + altitude * 2, 11),
-        heading: 0,
-        altitude,
-        energy: 2,
-        ammo: 10,
-      }),
+    aircraft: spawnForces(
+      scenario.columns,
+      scenario.rows,
+      [...flights("allied", scenario.allied), ...flights("central", scenario.central)],
+      rng,
     ),
   });
 }
 
-/** Debug-only head-on pair for presentation combat playback. */
-export function createCombatFeelDemoBattle(seed = 1): BattleState {
-  return createBattle({
-    columns: BOARD_COLUMNS,
-    rows: BOARD_ROWS,
-    seed,
-    aircraft: [
-      createAircraft({
-        id: "camel-1",
-        side: "allied",
-        typeId: SOPWITH_CAMEL.id,
-        hex: oddQOffsetToAxial(14, 12),
-        heading: 0,
-        altitude: 2,
-        energy: 2,
-        ammo: SOPWITH_CAMEL.maxAmmo,
-      }),
-      createAircraft({
-        id: "albatros-1",
-        side: "central",
-        typeId: ALBATROS_DV.id,
-        hex: oddQOffsetToAxial(14, 3),
-        heading: 3,
-        altitude: 2,
-        energy: 2,
-        ammo: ALBATROS_DV.maxAmmo,
-      }),
-    ],
+/** Stable ids per type: "sopwith-camel-1", "sopwith-camel-2", "spad-xiii-1". */
+function memberIds(typeIds: readonly string[]): string[] {
+  const counts = new Map<string, number>();
+  return typeIds.map((typeId) => {
+    const next = (counts.get(typeId) ?? 0) + 1;
+    counts.set(typeId, next);
+    return `${typeId}-${String(next)}`;
   });
 }

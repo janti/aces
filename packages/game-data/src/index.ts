@@ -1,7 +1,9 @@
 export {
   ALBATROS_DV,
+  FOKKER_DR1,
   RE8,
   SOPWITH_CAMEL,
+  SPAD_XIII,
   aircraftHasTag,
   getAircraftCapabilities,
   getAircraftType,

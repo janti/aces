@@ -8,7 +8,7 @@ The 28×16 hex board is painted as a muted Western Front map. Countryside contin
 
 ## Aircraft
 
-Camel and Albatros use original 512px top-down sprites drawn in code by `scripts/generate-aircraft-art.py` (`camel-top.png`, `albatros-top.png`), looked up by `typeId` in `aircraft-visual-registry.ts`. The Camel is PC10 khaki with roundels, cowling and twin Vickers; the Albatros has camouflaged wings, a varnished plywood fuselage and crosses. Edit the script and rerun it to change them. Wrecks and unknown types fall back to original vector art in `aircraft-art.ts`. Sprites are oversized vs the ground for readability. Heading is the sprite rotation (nose on +X in the texture). Selection is a non-rotating ring. Ordered Camels use a quieter green ring plus a map-level **✓**.
+The four fighters use original 512px top-down sprites drawn in code by `scripts/generate-aircraft-art.py` (`camel-top.png`, `spad-top.png`, `albatros-top.png`, `fokker-dr1-top.png`), looked up by `typeId` in `aircraft-visual-registry.ts`, which also gives each type its callsign letter (C, S, A, D). The Camel is PC10 khaki with roundels, cowling and twin Vickers; the SPAD has camouflaged square wings, a metal-panelled nose and French cocardes; the Albatros has camouflaged wings, a varnished plywood fuselage and crosses; the Dr.I shows its three staggered wings in streaked olive. Edit the script and rerun it to change them. Wrecks and unknown types fall back to original vector art in `aircraft-art.ts`. Sprites are oversized vs the ground for readability. Heading is the sprite rotation (nose on +X in the texture). Selection is a non-rotating ring. Aircraft that have flown this round (either side) use a quieter green ring plus a map-level **✓**; the picked move's maneuver icon shows there until it flies.
 
 ## Altitude
 
@@ -18,7 +18,7 @@ Altitude remains discrete 0–4 in game-core. Presentation stacks several cues:
 | --- | --- |
 | Sprite scale | ALT 0=1.25, 1=1.12, 2=1.00, 3=0.90, 4=0.82 (`PRESENTATION.altitudeScale`), then `aircraftBaseScale`. Higher altitude draws **smaller** (farther from the ground plane). |
 | Ground shadow | farther / softer / less opaque at height |
-| Smooth scale tween | climb shrinks, dive grows during EXECUTE |
+| Smooth scale tween | climb shrinks, dive grows during a move |
 | Relative labels | `↑ +1` / `SAME` / `↓ -1` on nearby aircraft when one is selected |
 | Exact `ALT n` | selected aircraft panel |
 | Ghost scale | maneuver preview uses the **final** altitude scale |
@@ -27,7 +27,7 @@ Touch hit radius is a **screen-space** minimum (44px), so high-altitude aircraft
 
 ## Maneuver selection
 
-Tap a Camel. Compact **icon-only** chips appear around it (legal maneuvers only). After each pick the chips **hide** so the map stays clear; tap the same aircraft again to queue the next slot. Chips never linger on an unselected plane. Left/right/straight/climb/dive stay spatially placed; ring distance tracks sprite size. Queue length comes from type data (Camel 3, Albatros / R.E.8 2); later picks are legal from the pose after prior ones. The dock shows `2/3 · Straight → Dive · —` plus **UNDO** and **EXECUTE**. Path preview draws the full queue with fainter early segments. Ready Camels get a map-level **✓** plus the last maneuver icon. Callsigns (`C1`, `A1`) stay screen-upright. At FIT, an optional heading-relative swipe can append a turn or straight. Phone landscape keeps the same compact chips + dock.
+Tap one of your aircraft that has not flown this round. Ghost planes appear at the end pose of every legal maneuver, ringed with hints (✛ / ! / ⇄ / ⚠). Tapping one turns it gold and draws its path; tapping it again (or **FLY**) flies it, **CANCEL** drops it. Aircraft that have flown this round, on either side, get a map-level **✓**; the picked move's maneuver icon shows on the aircraft until it flies. Callsigns (`C1`, `S1`, `A1`, `D1`) stay screen-upright. Every gun lane is drawn (gold yours, red the enemy's), and an orange shade marks where enemy guns can reach next. At FIT, an optional heading-relative swipe picks a turn or straight. Phone landscape keeps the same ghosts + dock.
 
 ## Combat effects
 
@@ -35,7 +35,7 @@ Tap a Camel. Compact **icon-only** chips appear around it (legal maneuvers only)
 
 ## Execute
 
-Menus hide immediately. Planned paths linger briefly, the planning dock dims, then paths fade and aircraft move together. EXECUTE uses longer move/bank tweens, a short motion trail / prop-wash, and a stronger default camera follow (unless the player has panned or zoomed). Portrait sprites use a warm tint and slightly larger base scale so they read against muddy terrain.
+On FLY the ghosts fade, the dock dims and the aircraft flies; the AI's answers follow with a short pause each. Moves use longer move/bank tweens, a short motion trail / prop-wash, and a stronger default camera follow (unless the player has panned or zoomed). Portrait sprites use a warm tint and slightly larger base scale so they read against muddy terrain.
 
 ## Camera
 
@@ -43,7 +43,7 @@ Planning keeps a locked overview that shows the **whole** board (contain). The P
 
 ## UI
 
-Paper-map / briefing palette: earth HUD, brass EXECUTE, Georgia type. Energy uses pips (`●●○`). Phase chip: PLANNING / READY / EXECUTING / FINISHED. Phone landscape hides secondary copy and keeps a compact status dock + EXECUTE. Desktop and tablet keep the map full-bleed to the UI: a collapsible **MENU** / **HIDE** card sits top-right (zoom and RESTART / 1v1 / DEBUG), and a collapsible briefing card sits top-left (**INFO** / **HIDE**). FIT shows every hex.
+Paper-map / briefing palette: earth HUD, brass FLY button (it pulses when a move is picked), Georgia type. Phase chip: YOUR MOVE / READY TO FLY / FLYING / ENEMY MOVE (red) / VICTORY / DEFEAT. A centre banner briefly announces your move and runs of enemy moves; the end of a battle gets a banner with FLY AGAIN and BATTLES. The battle picker shows each battle's roster as small sprites; HOW TO PLAY has the rules, the hint legend and an aircraft guide built from the type data. Phone landscape hides secondary copy and keeps a compact status dock + FLY. Desktop and tablet keep the map full-bleed: a collapsible **MENU** card sits top-right (zoom, RESTART, BATTLES, HOW TO PLAY, SOUND, DEBUG), and a collapsible **INFO** card sits top-left (selected aircraft, both rosters, last exchange). FIT shows every hex.
 
 ## Configuration
 

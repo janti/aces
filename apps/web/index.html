@@ -9,18 +9,23 @@
     <div id="game-container"></div>
     <div id="hud">
       <div id="hud-header">
-        <div id="phase-chip">PLANNING</div>
-        <button id="hud-toggle" type="button" aria-expanded="false" aria-controls="hud-body">INFO</button>
+        <div id="phase-chip">YOUR MOVE</div>
+        <button id="hud-toggle" type="button" aria-expanded="false" aria-controls="hud-body">
+          INFO
+        </button>
       </div>
       <div id="hud-body">
-        <div id="title">Aces Over the Front</div>
-        <div id="turn-readout">Turn 1  Planning</div>
-        <div id="battle-status">Planning — tap a ghost plane to pick a maneuver, then EXECUTE</div>
-        <div id="order-roster"></div>
-        <div id="selection-readout">Tap a hex or aircraft</div>
-        <div id="aircraft-name"></div>
-        <div id="aircraft-stats"></div>
+        <div id="turn-readout"></div>
+        <div id="battle-status"></div>
+        <div id="aircraft-card">
+          <div id="aircraft-name"></div>
+          <div id="aircraft-role"></div>
+          <div id="aircraft-stats"></div>
+        </div>
         <div id="maneuver-preview"></div>
+        <div class="hud-heading">Aircraft</div>
+        <div id="order-roster"></div>
+        <div class="hud-heading">Last move</div>
         <div id="firing-readout"></div>
         <div id="asset-credits">
           Aircraft and terrain art: original, drawn in code. See docs/assets-and-licenses.md.
@@ -29,7 +34,9 @@
     </div>
     <div id="chrome">
       <div id="chrome-header">
-        <button id="chrome-toggle" type="button" aria-expanded="false" aria-controls="chrome-body">MENU</button>
+        <button id="chrome-toggle" type="button" aria-expanded="false" aria-controls="chrome-body">
+          MENU
+        </button>
       </div>
       <div id="chrome-body">
         <div id="camera-controls">
@@ -39,7 +46,8 @@
         </div>
         <div id="chrome-buttons">
           <button id="reset-btn" type="button">RESTART</button>
-          <button id="change-battle-btn" type="button">1v1 / 2v2</button>
+          <button id="change-battle-btn" type="button">BATTLES</button>
+          <button id="help-btn" type="button">HOW TO PLAY</button>
           <button id="sound-btn" type="button" aria-pressed="true">SOUND ON</button>
           <button id="debug-toggle-btn" type="button">DEBUG</button>
         </div>
@@ -49,16 +57,15 @@
       <div id="debug-panel-title">Debug</div>
       <div id="debug-meta"></div>
       <form id="debug-flags"></form>
-      <div id="debug-demos">
-        <button id="alt-demo-btn" type="button">Altitude demo</button>
-        <button id="combat-demo-btn" type="button">Combat feel demo</button>
-      </div>
       <pre id="ai-debug" hidden></pre>
     </aside>
     <div id="scenario-picker">
       <div id="scenario-picker-card">
-        <div id="scenario-picker-title">Choose battle</div>
-        <div id="scenario-difficulty-label">Opponent</div>
+        <div id="game-title">Aces Over the Front</div>
+        <div id="game-tagline">
+          Air chess over the Western Front. Out-fly them: no dice, no luck.
+        </div>
+        <div class="picker-label">Opponent</div>
         <div id="scenario-difficulty">
           <button type="button" data-ai-difficulty="1">
             <span class="scenario-name">1</span>
@@ -81,36 +88,91 @@
             <span class="scenario-detail">Ace</span>
           </button>
         </div>
+        <div class="picker-label">Battle: tap to take off</div>
         <div id="scenario-picker-actions">
-          <button id="scenario-1v1-btn" type="button">
-            <span class="scenario-name">1v1</span>
-            <span class="scenario-detail">Camel vs Albatros</span>
+          <button id="scenario-1v1-btn" type="button" data-scenario="1v1">
+            <span class="scenario-name">Duel</span>
+            <span class="scenario-size">1 v 1</span>
+            <span class="scenario-roster" data-roster="1v1"></span>
+            <span class="scenario-detail">Learn the moves</span>
           </button>
-          <button id="scenario-2v2-btn" type="button">
-            <span class="scenario-name">2v2</span>
-            <span class="scenario-detail">Two Camels vs two Albatros</span>
+          <button id="scenario-2v2-btn" type="button" data-scenario="2v2">
+            <span class="scenario-name">Patrol</span>
+            <span class="scenario-size">2 v 2</span>
+            <span class="scenario-roster" data-roster="2v2"></span>
+            <span class="scenario-detail">Mixed pairs: choose who flies</span>
           </button>
-          <button id="scenario-duel-btn" type="button">
-            <span class="scenario-name">Air chess</span>
-            <span class="scenario-detail">1v1 · alternating moves · no dice</span>
+          <button id="scenario-4v4-btn" type="button" data-scenario="4v4">
+            <span class="scenario-name">Squadron</span>
+            <span class="scenario-size">4 v 4</span>
+            <span class="scenario-roster" data-roster="4v4"></span>
+            <span class="scenario-detail">Full dogfight</span>
           </button>
-          <button id="scenario-duel3-btn" type="button">
-            <span class="scenario-name">Air chess 3v3</span>
-            <span class="scenario-detail">Pick which Camel moves · no dice</span>
-          </button>
+        </div>
+        <div id="picker-footer">
+          <button id="picker-help-btn" type="button">HOW TO PLAY</button>
         </div>
       </div>
     </div>
+    <div id="help-panel" hidden>
+      <div id="help-card" role="dialog" aria-modal="true" aria-labelledby="help-title">
+        <div id="help-title">How to play</div>
+        <ol id="help-rules">
+          <li>
+            <b>Sides take turns, one aircraft per move.</b> On your move, tap any of your aircraft
+            that has not flown this round. ✓ marks aircraft that have flown.
+          </li>
+          <li>
+            <b>Tap a ghost.</b> Each ghost shows where a maneuver ends. ▲ climbs, ▼ dives. Tap the
+            same ghost again, or FLY, to fly it.
+          </li>
+          <li>
+            <b>Guns fire by themselves.</b> After every move, each gun with an enemy in its lane
+            fires: 1 hit, or 2 from behind. Lanes reach 3 hexes ahead (the Dr.I only 2) and 2 across
+            the nose, and the target must be within 1 altitude level.
+          </li>
+          <li>
+            <b>Last side in the air wins.</b> Flying off the map takes an aircraft out of the fight.
+            A side with more aircraft left flies its spares in a row at the end of a round.
+          </li>
+        </ol>
+        <div class="help-heading">Ghost hints</div>
+        <ul id="help-legend">
+          <li><span class="legend-mark shoot">✛</span> your guns fire</li>
+          <li><span class="legend-mark danger">!</span> you are fired on</li>
+          <li><span class="legend-mark trade">⇄</span> both fire</li>
+          <li>
+            <span class="legend-mark threat">⚠</span> safe now, but the enemy can hit you on its
+            next turn
+          </li>
+          <li>
+            <span class="legend-mark reach"></span> orange shade: where enemy guns can reach next
+          </li>
+        </ul>
+        <div class="help-heading">Aircraft</div>
+        <div id="help-aircraft"></div>
+        <button id="help-close-btn" type="button">GOT IT</button>
+      </div>
+    </div>
+    <div id="match-banner" hidden>
+      <div id="match-card">
+        <div id="match-title"></div>
+        <div id="match-detail"></div>
+        <div id="match-actions">
+          <button id="again-btn" type="button">FLY AGAIN</button>
+          <button id="banner-battles-btn" type="button">BATTLES</button>
+        </div>
+      </div>
+    </div>
+    <div id="turn-toast" aria-live="polite"></div>
     <div id="planning-dock">
       <div id="dock-status">
-        <div id="dock-primary">Tap a Camel</div>
-        <div id="dock-order">Tap aircraft to choose maneuvers</div>
+        <div id="dock-primary">Pick a battle</div>
+        <div id="dock-order"></div>
       </div>
-      <button id="fire-btn" type="button" disabled aria-pressed="false" title="Fire discipline (A)">FIRE<span id="fire-mode">ALL</span></button>
-      <button id="undo-order-btn" type="button" disabled>UNDO</button>
-      <button id="execute-btn" type="button" disabled>EXECUTE</button>
+      <button id="undo-order-btn" type="button" disabled>CANCEL</button>
+      <button id="execute-btn" type="button" disabled>FLY</button>
     </div>
-    <div id="maneuver-selector" hidden></div>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

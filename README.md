@@ -1,24 +1,20 @@
 # Aces Over the Front
 
-**Turn-based World War I dogfighting in the browser.** Plan your Sopwith Camel's maneuvers, hit **EXECUTE**, and watch every aircraft fly the same timeline at once, with guns firing _during_ the movement.
+**Air chess over the Western Front, in the browser.** Two flights of World War I fighters take turns, one aircraft per move: you fly one, the enemy answers with one. Every gun lane is on the board, every shot hits, and there are no dice. The fight is won by out-flying the other side.
 
-![A 2v2 battle over the Western Front: ghost planes show where each maneuver ends](docs/images/battle-2v2.jpg)
+![Squadron battle: ghost planes show where each move ends, gun lanes and the enemy's reach are drawn on the map](docs/images/air-chess-4v4.jpg)
 
-You never pick a destination hex. You pick a **maneuver** (straight, bank, hard turn, climb, dive, sideslip...) and the game shows where it ends. The skill is **predicting where the enemy will fly** and getting there first, ideally on their tail.
+You never pick a destination hex. You pick a **maneuver** (straight, bank, hard turn, climb, dive, Immelmann...) by tapping the **ghost plane** where it ends. The skill is in choosing _which_ aircraft moves and keeping out of the enemy's guns while it does.
 
-- **Simultaneous turns.** You and the AI commit blind; then both resolve step by step.
-- **Fixed guns.** Like the real thing, the guns point where the aircraft points. No turret shooting.
-- **Get on their tail.** A tail shot is always at least _good_; head-on passes are mostly _snapshots_.
-- **Real damage.** Engine, wings, controls and pilot take hits separately and change how you can fly.
+- **One aircraft per move, sides alternate.** Each aircraft flies once per round. A ✓ marks the ones that have flown.
+- **Fixed guns that always hit.** After every move, each gun with an enemy in its lane fires: 1 hit, or 2 from behind.
+- **Hints on every ghost.** ✛ you fire, ! you are fired on, ⇄ both, ⚠ safe now but the enemy can reach you next. The orange shade is where enemy guns can reach.
+- **Four fighter types with real differences:** the turning Camel, the diving SPAD XIII, the fast Albatros D.V and the tight-turning Fokker Dr.I triplane.
 - **Five AI pilots**, from _Easy_ to _Ace_, all deterministic from a seed.
 
-### New: Air chess (prototype)
+Rules in depth: [`docs/air-chess.md`](docs/air-chess.md).
 
-![Air chess: every gun lane is drawn, ghost rings show who would fire](docs/images/air-chess.jpg)
-
-A second mode in the battle picker: **alternating moves, no dice, everything visible.** One aircraft moves at a time and the sides strictly alternate, like chess: you move, the enemy replies. In **Air chess 3v3** you choose which of your three Camels flies each move, and each one flies once per round. Every gun lane is drawn on the board, and after each move every gun with an enemy in its lane fires and hits (double damage from behind). Ghost planes are ringed green if the move lets you fire and red if it puts you in the enemy's guns. Rules: [`docs/air-chess.md`](docs/air-chess.md).
-
-> **Status:** Milestone 1 / 1.5 (1v1 and 2v2 skirmish with full presentation) is playable. Milestone 2, a September 1917 reconnaissance escort mission, is in progress. See [Project status](#project-status).
+> **Status:** Air chess (1v1 Duel, 2v2 Patrol, 4v4 Squadron) is the game. The older simultaneous-turn rules still live in `game-core` for the Milestone 2 escort-mission work, but the web game no longer offers them. See [Project status](#project-status).
 
 ## Quick start
 
@@ -42,58 +38,52 @@ Open the address Vite prints (usually `http://localhost:5173`).
 
 ## How to play
 
-<img src="docs/images/menu.jpg" alt="Battle picker: opponent difficulty 1-5 and 1v1 / 2v2" width="420" align="right">
+<img src="docs/images/menu.jpg" alt="Battle picker: opponent 1-5 and three battles" width="420" align="right">
 
-1. **Pick a battle.** Choose **1v1** (Camel vs Albatros), **2v2**, or the **Air chess** duel prototype, and an opponent from **1 Easy** to **5 Ace**. You fly the Camels (C1/C2, south); the AI flies the Albatros (A1/A2, north).
-2. **Choose maneuvers by their result.** The selected Camel is surrounded by **ghost planes**: one per legal maneuver, sitting where it would end and facing its final heading. ▲ / ▼ mark climbs and dives. Tap a ghost to queue it.
-3. **Chain the turn.** A Camel flies **three maneuvers** per turn (the Albatros flies two). After each pick the ghosts fan out from the end of your path. **UNDO** drops the last one. When the queue is full, the next Camel is selected.
-4. **Set fire discipline.** **FIRE ALL** shoots at every chance. **FIRE AIMED** holds snapshots and only fires good or excellent shots, which saves ammo (you have 10 bursts).
-5. **EXECUTE.** Everyone flies at once. Guns fire after each synchronized step. Shot quality, HIT/MISS and damage callouts play out, then the next turn begins.
+1. **Pick an opponent and a battle.** Opponents run from **1 Easy** to **5 Ace**. **Duel** is a 1v1 Camel against an Albatros. **Patrol** is a mixed 2v2 (Camel and SPAD against Albatros and Dr.I). **Squadron** is the full 4v4 (three Camels and a SPAD against three Albatroses and a Dr.I). You fly the allied side from the south.
+2. **Choose who flies.** On your move, tap any of your aircraft that has not flown this round.
+3. **Tap a ghost.** One ghost per legal maneuver, at its end pose; ▲ / ▼ mark climbs and dives. The picked ghost turns gold and the dock says what it leads to. Tap it again (or **FLY**) to fly it; **CANCEL** takes the pick back.
+4. **Watch the answer.** The enemy flies one aircraft back, and so on. When one side has flown everything in a round, the other flies its remaining aircraft in a row.
+5. **Win** by shooting down or chasing off every enemy aircraft. **HOW TO PLAY** in the menu has the rules, the hint legend and an aircraft guide.
 
 <br clear="right">
 
-| Planning: tap a ghost plane                                                | Queue built, fire set to AIMED                                                            |
-| -------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
-| ![Ghost planes around the selected Camel](docs/images/planning-ghosts.jpg) | ![Three Straight maneuvers queued with FIRE AIMED](docs/images/fire-discipline-aimed.jpg) |
-
-![The action camera closes in as the two aircraft pass](docs/images/action-camera.jpg)
-
-### Flying tips
-
-- **Point the nose.** Fixed guns cover the nose line out to 3 hexes, plus the hexes beside the nose only at point-blank range.
-- **Pivots don't shoot.** A step where the aircraft rotates in place (the start of a hard turn) gives no shot.
-- **Speed matters.** Hard turns and climbs cost energy; level flight and dives win it back. At zero energy your options shrink fast.
-- **Altitude.** One level of difference still allows a worse shot; two levels blocks it.
-- **Don't fly off the map.** Leaving the board takes you out of the fight.
+| Aircraft      | Side    | Character                                                       | Hits |
+| ------------- | ------- | --------------------------------------------------------------- | ---- |
+| Sopwith Camel | Allied  | Turn fighter: hard turns both ways, tight right                 | 3    |
+| SPAD XIII     | Allied  | Fast diver: full throttle and diving turns, no level turns      | 3    |
+| Albatros D.V  | Central | Energy fighter: full throttle and diving turns                  | 3    |
+| Fokker Dr.I   | Central | Triplane dogfighter: tight turns both ways, short guns, no dive | 3    |
 
 ### Camera, sound and controls
 
-The **action camera** frames every living aircraft and follows them during EXECUTE. Zooming or panning (MENU **+ / −**, pinch, wheel, drag) takes manual control, and **FIT** hands it back. Sound starts when you pick a battle; MENU **SOUND ON/OFF** toggles it.
+The **action camera** frames every living aircraft and follows the moves. Zooming or panning (MENU **+ / −**, pinch, wheel, drag) takes manual control, and **FIT** hands it back. Sound starts when you pick a battle; MENU **SOUND ON/OFF** toggles it. MENU also has **RESTART**, **BATTLES** and **HOW TO PLAY**; **INFO** shows the selected aircraft, both rosters and a log of the last exchange.
 
 Play is tap-first: no hover, right-click or keyboard needed. Optional desktop shortcuts:
 
-| Key               | Action                                         |
-| ----------------- | ---------------------------------------------- |
-| `Enter` / `Space` | EXECUTE                                        |
-| `Backspace` / `Z` | UNDO last maneuver                             |
-| `A`               | Toggle FIRE ALL / AIMED for the selected Camel |
-| `M`               | Sound on / off                                 |
-| `F`               | Return camera to the automatic action view     |
+| Key                       | Action                                     |
+| ------------------------- | ------------------------------------------ |
+| `Enter` / `Space`         | FLY the picked move                        |
+| `Backspace` / `Z` / `Esc` | CANCEL the pick                            |
+| `H` / `?`                 | How to play                                |
+| `M`                       | Sound on / off                             |
+| `F`                       | Return camera to the automatic action view |
 
 Playtest notes and checklist: [`docs/playtesting.md`](docs/playtesting.md).
 
-### Debug and presentation layouts
+### Debug and direct links
 
-| Query           | Effect                                                      |
-| --------------- | ----------------------------------------------------------- |
-| `?debug=1`      | Debug overlay (hexes, IDs, seed, paths, arcs, AI scores...) |
-| `?aiDebug=1`    | AI scores                                                   |
-| `?altDemo=1`    | Presentation layout of altitude 0-4                         |
-| `?combatDemo=1` | Head-on layout for testing combat feel                      |
+| Query         | Effect                                             |
+| ------------- | -------------------------------------------------- |
+| `?battle=4v4` | Skip the picker (`1v1`, `2v2` or `4v4`)            |
+| `?debug=1`    | Debug overlay (hexes, IDs, seed, AI evaluation...) |
+| `?aiDebug=1`  | AI evaluation                                      |
 
 DEBUG is also a button under **MENU**. It is not the player UI.
 
-## Gameplay (Milestone 1)
+## The older simultaneous rules (Milestone 1, engine only)
+
+The web game used to resolve both sides' orders at once. Those rules are still in `game-core` (`resolveTurn`) and `game-ai` (`chooseEnemyOrders`), with their tests, because the Milestone 2 escort mission builds on them; the web app no longer offers them.
 
 - **Board:** 28×16 odd-q hexes, flat-top. Direction `0` is North; headings increase clockwise `0–5`. Coordinates are axial `{ q, r }`.
 - **Sides:** Sopwith Camel (tighter turning, agility 3, tight turns) vs Albatros D.V (stable general-purpose, agility 2). Stats come from `packages/game-data` by `typeId` — the combat engine never special-cases `"camel"`.
@@ -130,7 +120,7 @@ See [`docs/architecture.md`](docs/architecture.md) and [`docs/PROJECT_RULES.md`]
 
 The board is a painted Western Front map (`apps/web/src/terrain-painter.ts`): a farmland patchwork with hedgerows and woods, roads and villages that turn to rubble near the line, a cratered no-man's-land with flooded shell holes, zigzag trenches with sandbag parapets, communication trenches and barbed wire. Terrain is cosmetic. Camels spawn south of the front facing north; Albatros spawn north facing south.
 
-Aircraft are original top-down sprites drawn in code by `scripts/generate-aircraft-art.py` (`camel-top.png`, `albatros-top.png`); wrecks fall back to vector silhouettes. Higher altitude draws **smaller**, and parked aircraft bob gently so they read as airborne. Drifting cloud shadows and a soft lens vignette add depth to the map.
+Aircraft are original top-down sprites drawn in code by `scripts/generate-aircraft-art.py` (`camel-top.png`, `spad-top.png`, `albatros-top.png`, `fokker-dr1-top.png`); wrecks fall back to vector silhouettes. Higher altitude draws **smaller**, and parked aircraft bob gently so they read as airborne. Drifting cloud shadows and a soft lens vignette add depth to the map.
 
 Combat playback (`apps/web/src/combat-effects.ts`) uses short-lived, self-animating effects: flickering muzzle flash, glowing tracer rounds that fly from shooter to target, sparks and spinning debris on hits, a fireball and shock ring on destruction, plus shot-quality callouts and engine-driven smoke.
 
@@ -177,7 +167,8 @@ Milestone definition: [`docs/milestone-1.md`](docs/milestone-1.md).
 
 ## Project status
 
-- **Milestone 1 / 1.5** (tactical dogfight + presentation): playable. This is the baseline and its tests must keep passing.
+- **Air chess** (1v1, 2v2, 4v4 with four fighter types): the playable game.
+- **Milestone 1 / 1.5** (simultaneous dogfight engine + presentation): the engine and its tests remain in `game-core`; the presentation is shared with air chess.
 - **Milestone 2 vertical slice** (RFC Camels escorting an R.E.8, September 1917): checkpoints 1–4 done in `game-core` (missions, territory, R.E.8 + rear gunner, photography). Checkpoint 5 (R.E.8 autopilot) is next. Up-to-date table: [`docs/vertical-slice.md`](docs/vertical-slice.md).
 
 ## Development with Claude Code

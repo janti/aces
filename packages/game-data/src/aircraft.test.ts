@@ -2,8 +2,10 @@ import { describe, expect, it } from "vitest";
 import { getManeuver } from "@aces/game-core";
 import {
   ALBATROS_DV,
+  FOKKER_DR1,
   RE8,
   SOPWITH_CAMEL,
+  SPAD_XIII,
   aircraftHasTag,
   getAircraftCapabilities,
   getAircraftType,
@@ -29,7 +31,7 @@ describe("aircraft types", () => {
   it("gives the Camel higher agility than the Albatros", () => {
     expect(SOPWITH_CAMEL.agility).toBeGreaterThan(ALBATROS_DV.agility);
     expect(ALBATROS_DV.stability).toBeGreaterThan(SOPWITH_CAMEL.stability);
-    expect(listAircraftTypes()).toHaveLength(3);
+    expect(listAircraftTypes()).toHaveLength(5);
     expect(SOPWITH_CAMEL.maneuverIds).toContain("hard-left");
     expect(SOPWITH_CAMEL.maneuverIds).toContain("tight-left");
     expect(ALBATROS_DV.maneuverIds).not.toContain("tight-left");
@@ -48,10 +50,7 @@ describe("aircraft types", () => {
     expect(RE8.stability).toBeGreaterThan(SOPWITH_CAMEL.stability);
     expect(RE8.maneuverIds).not.toContain("tight-left");
     expect(RE8.maxRearAmmo).toBeGreaterThan(0);
-    expect(RE8.weaponMounts.map((mount) => mount.kind)).toEqual([
-      "forward_fixed",
-      "rear_flexible",
-    ]);
+    expect(RE8.weaponMounts.map((mount) => mount.kind)).toEqual(["forward_fixed", "rear_flexible"]);
     expect(RE8.damageComponents).toContain("observer");
     expect(aircraftHasTag(RE8.id, "reconnaissance")).toBe(true);
     expect(aircraftHasTag(SOPWITH_CAMEL.id, "reconnaissance")).toBe(false);
@@ -81,5 +80,29 @@ describe("duel profiles", () => {
       }
     }
     expect(getDuelProfile(RE8.id)).toBeUndefined();
+  });
+
+  it("adds a fast-diving SPAD and a tight-turning, short-gunned triplane", () => {
+    const spad = getDuelProfile(SPAD_XIII.id);
+    const dr1 = getDuelProfile(FOKKER_DR1.id);
+    const camel = getDuelProfile(SOPWITH_CAMEL.id);
+    expect(spad?.maneuverIds).toContain("full-throttle");
+    expect(spad?.maneuverIds).toContain("bank-left-dive");
+    expect(spad?.maneuverIds).not.toContain("gentle-left");
+    expect(spad?.maneuverIds).not.toContain("hard-left");
+    expect(dr1?.maneuverIds).toContain("tight-left");
+    expect(dr1?.maneuverIds).toContain("tight-right");
+    expect(dr1?.maneuverIds).not.toContain("dive");
+    expect(dr1?.agility).toBeGreaterThanOrEqual(3);
+    expect(dr1?.gunRange).toBeLessThan(camel?.gunRange ?? 0);
+    for (const profile of [spad, dr1]) {
+      for (const id of profile?.maneuverIds ?? []) {
+        expect(getManeuver(id), id).toBeDefined();
+      }
+    }
+    for (const type of listAircraftTypes()) {
+      expect(type.shortName.length).toBeGreaterThan(0);
+      expect(type.role.length).toBeGreaterThan(0);
+    }
   });
 });

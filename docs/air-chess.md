@@ -1,20 +1,16 @@
-# Air chess (duel mode prototype)
+# Air chess
 
-A second way to play, next to the classic simultaneous dogfight: **alternating moves, full information, no dice.** The aim is chess-like strategy in an approachable form. Pick **Air chess** (1v1) or **Air chess 3v3** in the battle picker.
+The game: **alternating moves, full information, no dice.** The aim is chess-like strategy in an approachable form. The battle picker offers **Duel** (1v1), **Patrol** (2v2) and **Squadron** (4v4); the older simultaneous-turn mode is no longer in the web game (its rules remain in `game-core`, see the README).
 
-![Air chess: gun lanes are always drawn; ghost planes show each move's result](images/air-chess.jpg)
-
-Status: 1v1 and 3v3 prototype for playtesting. The classic 1v1 / 2v2 mode is unchanged.
-
-![Air chess 3v3: three Camels ready, pick one, then a ghost](images/air-chess-3v3.jpg)
+![Squadron: four allied fighters against four, ghost planes for the selected Camel](images/air-chess-4v4.jpg)
 
 ## Rules
 
-**Board.** 1v1 uses 16×12 hexes (`DUEL_BOARD`), 3v3 uses 20×14 (`DUEL3_BOARD`). Camels start south facing north, Albatroses north facing south (`spawnForces`, seeded; 3v3 flights start in line abreast).
+**Board and forces.** Scenarios live in `apps/web/src/prototype-battle.ts` (`SCENARIOS`): Duel is a Camel against an Albatros on 16×12 hexes; Patrol is Camel + SPAD XIII against Albatros + Fokker Dr.I on 18×13; Squadron is three Camels + a SPAD against three Albatroses + a Dr.I on 22×15. The allied side starts south facing north, the central side north facing south (`spawnForces`, seeded), in two-ship flights.
 
 **Turn order.** The sides **strictly alternate** like chess, allied first. On its turn a side **picks any of its aircraft that has not flown yet this round** and flies one maneuver with it. A round ends when every living aircraft has flown once. If one side runs out of unflown aircraft first (for example after losing one), the other side flies its remaining ones in a row (`duelMovesInARow`; the dock says so when it happens), and the next round starts with the side that did not move last. Being outnumbered therefore costs moves, and so does losing an aircraft. Position never changes the order; the reward for getting behind an enemy is the double-damage tail shot.
 
-**Rejected: whole-side turns.** We also tried letting a side fly _all_ its aircraft, then the other side all of its. In 3v3 AI-vs-AI simulation it broke the type balance: the Albatros won 1–8 (level 3) and 1–11 (level 5), and 11–0 when the Albatroses flew on the allied side, while same-type mirrors stayed even. With three enemy moves before any answer, speed decides; the Camel's turning only pays when it can answer every move. Giving the Camel 4 hit points or a tight left, or taking full throttle from the Albatros, did not fix it. One-aircraft alternation keeps each type's strengths answerable, which matters as more types arrive.
+**Rejected: whole-side turns.** We also tried letting a side fly _all_ its aircraft, then the other side all of its. In 3v3 AI-vs-AI simulation (Camels against Albatroses) it broke the type balance: the Albatros won 1–8 (level 3) and 1–11 (level 5), and 11–0 when the Albatroses flew on the allied side, while same-type mirrors stayed even. With three enemy moves before any answer, speed decides; the Camel's turning only pays when it can answer every move. Giving the Camel 4 hit points or a tight left, or taking full throttle from the Albatros, did not fix it. One-aircraft alternation keeps each type's strengths answerable, which matters as more types arrive.
 
 Choosing _who_ moves is where the strategy is: fly the Camel that can take a shot, hold back the one that is safe, or move the one in danger out of a lane before the enemy gets to it. In 1v1 there is only ever one choice, so it plays as plain alternation.
 
@@ -26,7 +22,7 @@ An earlier version ordered each round by initiative (behind or above the enemy m
 
 **Firing.** After **every** move, every gun that has an enemy in its lane (and no more than one altitude level apart) fires, and **always hits**. All shots come from the same post-move picture, so a head-on pass hurts both. Damage is 1, or **2 from behind** (tail aspect).
 
-**Hit points.** Camel and Albatros each have 3. At 0 the aircraft is shot down.
+**Hit points.** Every current type has 3. At 0 the aircraft is shot down.
 
 **Board edge.** A move may not leave the board unless the aircraft has no other legal move; then leaving takes it out of the fight. A move may not end on a hex occupied at the same altitude.
 
@@ -38,29 +34,33 @@ There is no energy, ammo, or component damage in this mode.
 
 Traits are data on the aircraft type (`AircraftTypeDefinition.duel` in `game-data`), turned into a `DuelProfile` by `getDuelProfile`. The engine never branches on type ids.
 
-|            | Sopwith Camel                                                                                | Albatros D.V                                                                                    |
-| ---------- | -------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
-| Character  | Turn fighter                                                                                 | Energy fighter                                                                                  |
-| Moves      | Straight, gentle L/R, hard L/R, **tight right only** (rotary torque), climb, dive, Immelmann | Straight, **full throttle** (3 hexes), gentle L/R, climb, dive, **diving banks** L/R, Immelmann |
-| Hit points | 3                                                                                            | 3                                                                                               |
-| Gun lane   | 3 / 2                                                                                        | 3 / 2                                                                                           |
+| Type          | Side    | Character           | Moves                                                                                           | Hits | Gun lane  |
+| ------------- | ------- | ------------------- | ----------------------------------------------------------------------------------------------- | ---- | --------- |
+| Sopwith Camel | Allied  | Turn fighter        | Straight, gentle L/R, hard L/R, **tight right only** (rotary torque), climb, dive, Immelmann    | 3    | 3 / 2     |
+| SPAD XIII     | Allied  | Fast diver          | Straight, **full throttle**, climb, dive, **diving banks** L/R, Immelmann; **no level turns**   | 3    | 3 / 2     |
+| Albatros D.V  | Central | Energy fighter      | Straight, **full throttle** (3 hexes), gentle L/R, climb, dive, **diving banks** L/R, Immelmann | 3    | 3 / 2     |
+| Fokker Dr.I   | Central | Triplane dogfighter | Straight, gentle L/R, hard L/R, **tight L/R**, climb, Immelmann; **no dive**                    | 3    | **2** / 2 |
+
+Each side has one turner and one fast type: the Camel and the Dr.I turn, the SPAD and the Albatros run and dive. Each type also has a weakness the other side can work on: the SPAD cannot turn without losing height, the Dr.I cannot dive away and must get closer to shoot.
+
+**Tuning the new types.** Both were tuned in AI-vs-AI 1v1s at level 3, 12 games per pairing with each type on each side (the side that moves first matters a little). The first SPAD (4 hits, no Immelmann, no hard turns) won 4 of 24 against the Albatros: without a way to reverse it could not get back into a fight. With the Immelmann and 4 hits it won 16–7, so it lost the extra hit and its level turns instead. The first Dr.I (every turn plus the Immelmann, 3-hex guns) beat the Camel 12–7; without the Immelmann it lost 5–12. Shorter guns (2 hexes down the nose) brought it level. Narrowing the cone to 1 hex for either type made matches against the other stall: 10 of 12 unresolved.
 
 **Immelmann**: one hex forward, reverse heading, one level higher. Not possible at the top altitude. It is the way out of a box at the board edge and the classic answer to someone on your tail.
 
 ## Controls
 
-- In 3v3, **tap any Camel that has not flown yet** this round to pick it; Camels that have flown show a ✓. The dock says how many are ready.
-- The selected Camel shows **ghost planes**: one per legal move, at its end pose. Rings tell you what the move leads to: **green ✛** you will fire, **red !** you will be fired on, **half and half ⇄** both, **amber ⚠** safe now but the enemy can fire on this aircraft the next time it moves, **green and amber ✛** you fire and the enemy can answer (`duelNextReplyTargets`). "Next time" covers every enemy aircraft that may fly then: a run of enemy moves when it outnumbers you, or its whole flight in the new round when it has already flown everything this round. Each enemy move is checked on its own from the current picture.
+- With more than one aircraft, **tap any of yours that has not flown yet** this round to pick it; aircraft that have flown (either side) show a ✓. The dock says how many are ready.
+- The selected aircraft shows **ghost planes**: one per legal move, at its end pose. Rings tell you what the move leads to: **green ✛** you will fire, **red !** you will be fired on, **half and half ⇄** both, **amber ⚠** safe now but the enemy can fire on this aircraft the next time it moves, **green and amber ✛** you fire and the enemy can answer (`duelNextReplyTargets`). "Next time" covers every enemy aircraft that may fly then: a run of enemy moves when it outnumbers you, or its whole flight in the new round when it has already flown everything this round. Each enemy move is checked on its own from the current picture.
 - On your turn a faint **orange shade** marks every hex the enemy could put a gun lane on with its next move (`duelReachHexes`; altitude ignored). Ending a move outside it is safe until your next move.
-- Tap a ghost, then **EXECUTE** (or `Enter`). **UNDO** takes the pick back.
-- The dock shows hit points (♥) and the round.
-- The AI then answers until it is your move again.
+- Tap a ghost to pick it: it turns gold, its path is drawn, and the dock spells out the hint ("✛ your guns fire", "⚠ safe now, the enemy can hit you next"). Tap it again, or **FLY** (`Enter`), to fly it. **CANCEL** (`Esc`) takes the pick back; tapping another of your aircraft drops it too.
+- The dock shows hit points (♥) and whose move it is; a short banner announces your move and runs of enemy moves. **INFO** lists both sides and logs the last exchange (moves, hits, losses).
+- The AI then answers until it is your move again. When the battle ends a banner offers **FLY AGAIN** or **BATTLES**.
 
 ## AI
 
-`chooseDuelMove` in `game-ai` is a small minimax search with alpha-beta pruning; a move is a choice of aircraft **and** maneuver. Difficulty (`duelAiSettings`) sets search depth (1–4 plies) and how far below the best score it may pick at random (seeded). In 3v3 every ply offers about 3 × 9 moves, so `effectiveDuelDepth` cuts the depth back until branching^depth fits `DUEL_AI_NODE_BUDGET` (25 000): level 5 searches 4 plies in 1v1 and 3 in 3v3. Children are ordered by a quick static look first so the pruning bites. The evaluation weighs hit points, enemies in its lanes, tail position, closing distance (one-sided so both pilots engage), height, and open air ahead.
+`chooseDuelMove` in `game-ai` is a small minimax search with alpha-beta pruning; a move is a choice of aircraft **and** maneuver. Difficulty (`duelAiSettings`) sets search depth (1–4 plies) and how far below the best score it may pick at random (seeded). With several aircraft every ply offers aircraft × maneuvers (about 4 × 8 in 4v4), so `effectiveDuelDepth` cuts the depth back until branching^depth fits `DUEL_AI_NODE_BUDGET` (25 000): level 5 searches 4 plies in 1v1 and fewer in the bigger battles. Children are ordered by a quick static look first so the pruning bites. The evaluation weighs hit points, enemies in its lanes, tail position, closing distance (one-sided so both pilots engage), height, and open air ahead.
 
-AI-vs-AI simulation at the time of writing (seeded; 20 games for 1v1, 12 for 3v3): equal levels split roughly evenly between the types (1v1 regular 10–8, ace 8–11; 3v3 regular 7–4, ace 5–6), with one unresolved game per pairing. A level-5 AI move takes about 30 ms on average and under 0.4 s at worst on a desktop, in both 1v1 and 3v3.
+AI-vs-AI simulation with the current types (seeded, level 3; 1v1 totals over 12 games with each type on each side): SPAD 11 – Albatros 8 (5 unresolved), Camel 9 – Dr.I 8 (7 unresolved), Camel 7 – Albatros 10 (7 unresolved). Patrol (2v2) went allied 3 – central 5 (4 unresolved) in 12 games, Squadron (4v4) allied 6 – central 2 in 8. Earlier Camel-against-Albatros runs at 1v1 and 3v3 split close to evenly at levels 3 and 5. A level-5 AI move in the 4v4 opening takes 20–420 ms on a desktop; in 1v1 about 30 ms on average.
 
 ## Code
 
@@ -68,8 +68,9 @@ AI-vs-AI simulation at the time of writing (seeded; 20 games for 1v1, 12 for 3v3
 | --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Rules           | `packages/game-core/src/duel.ts` (`createDuel`, `applyDuelMove`, `duelMoveOptions`, `duelShots`, `duelMovableAircraft`, `duelSideToMove`, `duelGunLaneHexes`) |
 | New maneuvers   | `FULL_THROTTLE`, `IMMELMANN` in `maneuvers.ts`                                                                                                                |
-| Aircraft traits | `duel` on `SOPWITH_CAMEL` / `ALBATROS_DV`, `getDuelProfile`                                                                                                   |
+| Aircraft traits | `duel` on `SOPWITH_CAMEL`, `SPAD_XIII`, `ALBATROS_DV`, `FOKKER_DR1`; `getDuelProfile`                                                                         |
 | AI              | `packages/game-ai/src/duel-ai.ts`                                                                                                                             |
-| Presentation    | `BattleScene` duel branch (scenarios `"duel"`, `"duel3"`), lane drawing, ghost hints in `maneuver-ghosts.ts`                                                  |
+| Scenarios       | `apps/web/src/prototype-battle.ts` (`SCENARIOS`: `1v1`, `2v2`, `4v4`)                                                                                         |
+| Presentation    | `BattleScene` (lanes, reach shade, ghost hints via `maneuver-ghosts.ts`, menus, help, end banner)                                                             |
 
-`applyDuelMove` returns ordinary `BattleEvent`s (`move`, `fire`, `hit`, `destroyed`, `disengaged`), so playback, VFX and audio are shared with the classic mode.
+`applyDuelMove` returns ordinary `BattleEvent`s (`move`, `fire`, `hit`, `destroyed`, `disengaged`), so playback, VFX and audio are the same code the simultaneous mode used.

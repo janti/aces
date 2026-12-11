@@ -27,6 +27,8 @@ export const GHOST_TUNING = {
   dangerColor: 0xe0533f,
   /** The enemy can fire on this aircraft with its reply. */
   threatColor: 0xf09a3e,
+  /** The picked ghost (tap again to fly). */
+  selectedColor: 0xe8c45a,
   depth: 6.5,
 } as const;
 
@@ -177,6 +179,7 @@ export class GhostChoiceView {
   private choices: GhostChoice[] = [];
   private key = "";
   private pulse = 0;
+  private selectedId: string | undefined;
 
   public constructor(private readonly scene: Scene) {
     this.graphics = scene.add.graphics().setDepth(GHOST_TUNING.depth);
@@ -186,12 +189,20 @@ export class GhostChoiceView {
     return this.choices;
   }
 
-  public show(key: string, choices: GhostChoice[], typeId: string, zoom: number): void {
+  /** `selectedId` marks the picked move: a gold ring, so a second tap reads as "fly it". */
+  public show(
+    key: string,
+    choices: GhostChoice[],
+    typeId: string,
+    zoom: number,
+    selectedId?: string,
+  ): void {
     if (key === this.key) {
       return;
     }
     this.key = key;
     this.choices = choices;
+    this.selectedId = selectedId;
     this.clearLabels();
     this.redraw(typeId, zoom);
   }
@@ -236,9 +247,14 @@ export class GhostChoiceView {
         g.lineTo(choice.x, choice.y);
         g.strokePath();
       }
-      g.fillStyle(0x1b1208, 0.22);
+      const picked = choice.id === this.selectedId;
+      g.fillStyle(picked ? GHOST_TUNING.selectedColor : 0x1b1208, picked ? 0.34 : 0.22);
       g.fillCircle(choice.x, choice.y, radius);
-      g.lineStyle(1.5, GHOST_TUNING.stroke, 0.55);
+      g.lineStyle(
+        picked ? 3 : 1.5,
+        picked ? GHOST_TUNING.selectedColor : GHOST_TUNING.stroke,
+        picked ? 1 : 0.55,
+      );
       g.strokeCircle(choice.x, choice.y, radius);
       this.drawHint(choice, radius);
 

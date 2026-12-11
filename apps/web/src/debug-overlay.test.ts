@@ -22,11 +22,10 @@ describe("parseDebugQuery", () => {
   });
 
   it("enables listed flags only", () => {
-    expect(parseDebugQuery("?debug=hex,ai,paths")).toEqual({
+    expect(parseDebugQuery("?debug=hex,ai,bogus")).toEqual({
       overlay: true,
       hex: true,
       ai: true,
-      paths: true,
     });
   });
 
@@ -51,7 +50,7 @@ describe("parseDebugQuery", () => {
 describe("debugAircraftLine", () => {
   it("stays as the callsign when debug extras are off", () => {
     expect(
-      debugAircraftLine(emptyDebugFlags(), { id: "camel-1", heading: 0, altitude: 2, energy: 3 }, "C1"),
+      debugAircraftLine(emptyDebugFlags(), { id: "camel-1", heading: 0, altitude: 2 }, "C1"),
     ).toBe("C1");
   });
 
@@ -60,10 +59,9 @@ describe("debugAircraftLine", () => {
       ids: true,
       heading: true,
       altitude: true,
-      energy: true,
     });
-    expect(
-      debugAircraftLine(flags, { id: "camel-1", heading: 5, altitude: 2, energy: 1 }, "C1", 1),
-    ).toBe("C1 camel-1 H5 ALT 2 SCALE 1.00 E1");
+    expect(debugAircraftLine(flags, { id: "camel-1", heading: 5, altitude: 2 }, "C1", 1)).toBe(
+      "C1 camel-1 H5 ALT 2 SCALE 1.00",
+    );
   });
 });

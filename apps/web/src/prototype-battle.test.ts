@@ -7,20 +7,21 @@ import {
   spawnColumnMargin,
   SPAWN_TUNING,
 } from "@aces/game-core";
-import { SOPWITH_CAMEL } from "@aces/game-data";
+import { FOKKER_DR1, getDuelProfile, SOPWITH_CAMEL, SPAD_XIII } from "@aces/game-data";
 import { describe, expect, it } from "vitest";
-import {
-  createAltitudeDemoBattle,
-  createPrototypeBattle,
-  isDuelScenario,
-} from "./prototype-battle";
+import { createPrototypeBattle, SCENARIO_KINDS, SCENARIOS } from "./prototype-battle";
 
 describe("createPrototypeBattle", () => {
   it("builds a 1v1 Camel vs Albatros", () => {
     const state = createPrototypeBattle("1v1", 1);
     expect(livingAircraft(state, "allied")).toHaveLength(1);
     expect(livingAircraft(state, "central")).toHaveLength(1);
-    expect(state.aircraft.map((aircraft) => aircraft.id)).toEqual(["camel-1", "albatros-1"]);
+    expect(state.aircraft.map((aircraft) => aircraft.id)).toEqual([
+      "sopwith-camel-1",
+      "albatros-dv-1",
+    ]);
+    expect(state.columns).toBe(16);
+    expect(state.rows).toBe(12);
     expect(state.aircraft.every((aircraft) => aircraft.ammo === SOPWITH_CAMEL.maxAmmo)).toBe(true);
     expect(
       state.aircraft.every((aircraft) => isInset(aircraft.hex, state.columns, state.rows)),
@@ -30,8 +31,10 @@ describe("createPrototypeBattle", () => {
     expectSameStartingAltitude(state);
   });
 
-  it("builds a 2v2 with each side as a pair flight", () => {
+  it("builds a 2v2 with each side as a mixed pair flight", () => {
     const state = createPrototypeBattle("2v2", 11);
+    expect(state.aircraft.map((aircraft) => aircraft.typeId)).toContain(SPAD_XIII.id);
+    expect(state.aircraft.map((aircraft) => aircraft.typeId)).toContain(FOKKER_DR1.id);
     const camels = livingAircraft(state, "allied");
     const enemies = livingAircraft(state, "central");
     expect(camels).toHaveLength(2);
@@ -50,14 +53,6 @@ describe("createPrototypeBattle", () => {
 
   it("repeats the same start for the same seed", () => {
     expect(createPrototypeBattle("2v2", 9)).toEqual(createPrototypeBattle("2v2", 9));
-  });
-
-  it("builds an altitude demo with ALT 0–4 on the board", () => {
-    const state = createAltitudeDemoBattle(1);
-    expect(state.aircraft.map((aircraft) => aircraft.altitude)).toEqual([0, 1, 2, 3, 4]);
-    expect(
-      state.aircraft.every((aircraft) => isOnBattleBoard(aircraft.hex, state.columns, state.rows)),
-    ).toBe(true);
   });
 });
 
@@ -101,25 +96,31 @@ function isInset(hexPos: { q: number; r: number }, columns: number, rows: number
   );
 }
 
-describe("duel layout", () => {
-  it("builds a 1v1 on the smaller duel board", () => {
-    const state = createPrototypeBattle("duel", 4);
-    expect(state.columns).toBe(16);
-    expect(state.rows).toBe(12);
-    expect(state.aircraft.map((aircraft) => aircraft.side).sort()).toEqual(["allied", "central"]);
-    expect(createPrototypeBattle("duel", 4)).toEqual(state);
+describe("scenario roster", () => {
+  it("builds every scenario on its own board with a flyable roster", () => {
+    for (const kind of SCENARIO_KINDS) {
+      for (const seed of [1, 2, 3, 4, 5, 6, 7, 8]) {
+        const state = createPrototypeBattle(kind, seed);
+        const scenario = SCENARIOS[kind];
+        expect(state.columns).toBe(scenario.columns);
+        expect(state.rows).toBe(scenario.rows);
+        expect(livingAircraft(state, "allied")).toHaveLength(scenario.allied.length);
+        expect(livingAircraft(state, "central")).toHaveLength(scenario.central.length);
+        expect(state.aircraft.every((aircraft) => getDuelProfile(aircraft.typeId))).toBeTruthy();
+        expect(new Set(state.aircraft.map((aircraft) => aircraft.id)).size).toBe(
+          state.aircraft.length,
+        );
+      }
+    }
   });
 
-  it("builds a 3v3 on the larger air chess board", () => {
-    for (const seed of [1, 2, 3, 4, 5, 6, 7, 8]) {
-      const state = createPrototypeBattle("duel3", seed);
-      expect(state.columns).toBe(20);
-      expect(state.rows).toBe(14);
-      const sides = state.aircraft.map((aircraft) => aircraft.side);
-      expect(sides.filter((side) => side === "allied")).toHaveLength(3);
-      expect(sides.filter((side) => side === "central")).toHaveLength(3);
-    }
-    expect(isDuelScenario("duel3")).toBe(true);
-    expect(isDuelScenario("2v2")).toBe(false);
+  it("adds one more fighter per side in the squadron battle", () => {
+    const state = createPrototypeBattle("4v4", 3);
+    const allied = livingAircraft(state, "allied").map((aircraft) => aircraft.typeId);
+    const central = livingAircraft(state, "central").map((aircraft) => aircraft.typeId);
+    expect(allied.filter((id) => id === SOPWITH_CAMEL.id)).toHaveLength(3);
+    expect(allied).toContain(SPAD_XIII.id);
+    expect(central).toContain(FOKKER_DR1.id);
+    expect(central).toHaveLength(4);
   });
 });
