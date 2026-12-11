@@ -121,10 +121,13 @@ import {
   creditVictories,
   currentSortie,
   defaultFlyers,
-  isAce,
   isValidFlight,
   maxHitsFor,
   parseCampaign,
+  pilotMaxHits,
+  pilotRank,
+  promotions,
+  RANK_INFO,
   recordSortie,
   type CampaignPilot,
   type CampaignState,
@@ -160,6 +163,8 @@ export class BattleScene extends Scene {
   private trainingMode = false;
   private campaignFlight: string[] = [];
   private sortieVictories: Record<string, number> = {};
+  /** "Lt. Hale to Veteran" lines from the last recorded sortie, for the end-of-sortie card. */
+  private sortiePromotions: string[] = [];
   private sortieRecorded = false;
   /** Theme song on the title screen and briefings; fades out when a battle starts. */
   private readonly music = new TitleMusic();
@@ -903,7 +908,13 @@ export class BattleScene extends Scene {
             const image = document.createElement("img");
             image.src = textureUrlForType(aircraft.typeId) ?? "";
             image.alt = this.callsignOf(aircraft.id);
-            image.title = this.pilotOf(aircraft.id)?.name ?? this.callsignOf(aircraft.id);
+            const pilot = this.pilotOf(aircraft.id);
+            const rank = pilot === undefined ? "rookie" : pilotRank(pilot);
+            image.title =
+              pilot === undefined
+                ? this.callsignOf(aircraft.id)
+                : `${pilot.name}${rank === "rookie" ? "" : ` (${RANK_INFO[rank].label.toLowerCase()})`}`;
+            image.classList.toggle(`rank-${rank}`, rank !== "rookie");
             image.dataset.aircraftId = aircraft.id;
             return image;
           }),
@@ -1083,15 +1094,17 @@ export class BattleScene extends Scene {
         const name = document.createElement("div");
         name.className = "pilot-name";
         name.textContent = pilot.name;
-        if (isAce(pilot)) {
-          const ace = document.createElement("span");
-          ace.className = "pilot-ace";
-          ace.textContent = "ACE";
-          name.append(ace);
+        const rank = pilotRank(pilot);
+        if (rank !== "rookie") {
+          const badge = document.createElement("span");
+          badge.className = `pilot-ace rank-${rank}`;
+          badge.textContent = RANK_INFO[rank].label;
+          badge.title = RANK_INFO[rank].perk;
+          name.append(badge);
         }
         const stats = document.createElement("div");
         stats.className = "pilot-stats";
-        const max = maxHitsFor(pilot.typeId);
+        const max = pilotMaxHits(pilot);
         const type = getAircraftType(pilot.typeId)?.shortName ?? pilot.typeId;
         stats.textContent = pilot.lost
           ? `${type} · shot down · ${String(pilot.victories)} victories`
@@ -1149,6 +1162,9 @@ export class BattleScene extends Scene {
       outcome === "ongoing" ? "draw" : outcome,
       this.sortieVictories,
     );
+    this.sortiePromotions = promotions(campaign, this.campaign).map(
+      ({ pilot, rank }) => `${pilot.name} made ${RANK_INFO[rank].label.toLowerCase()}`,
+    );
     this.sortieRecorded = true;
     this.saveCampaign();
   }
@@ -1168,6 +1184,7 @@ export class BattleScene extends Scene {
     const parts = [
       scorers.length > 0 ? `Victories: ${scorers.join(", ")}` : "No victories",
       lost.length > 0 ? `lost: ${lost.join(", ")}` : "everyone came home",
+      ...this.sortiePromotions,
     ];
     const campaign = this.campaign;
     if (campaign !== undefined && campaignFinished(campaign)) {
@@ -1344,6 +1361,7 @@ export class BattleScene extends Scene {
 
     this.duel = duel;
     this.sortieVictories = {};
+    this.sortiePromotions = [];
     this.sortieRecorded = false;
     this.battle = this.duel.battle;
     this.syncBoardGeometry();
@@ -2493,7 +2511,9 @@ export class BattleScene extends Scene {
   }
 
   private heartsFor(aircraft: AircraftState): string {
-    const max = getDuelProfile(aircraft.typeId)?.hitPoints ?? 0;
+    const pilot = this.pilotOf(aircraft.id);
+    const max =
+      pilot === undefined ? (getDuelProfile(aircraft.typeId)?.hitPoints ?? 0) : pilotMaxHits(pilot);
     const left = this.duel?.hits[aircraft.id] ?? 0;
     return "♥".repeat(left) + "♡".repeat(Math.max(0, max - left));
   }

@@ -855,6 +855,20 @@ body.campaign-open .menu-page {
   letter-spacing: 0.08em;
 }
 
+.pilot-ace.rank-veteran {
+  background: #7d8a6a;
+  color: #f2ecd8;
+}
+
+#scoreboard img.rank-veteran,
+#scoreboard img.rank-ace {
+  border-bottom: 2px solid #7d8a6a;
+}
+
+#scoreboard img.rank-ace {
+  border-bottom-color: #e8c97a;
+}
+
 #campaign-record {
   margin-top: 10px;
   color: #d5ddd6;

@@ -14,6 +14,9 @@ import {
   defaultFlyers,
   isValidFlight,
   parseCampaign,
+  pilotMaxHits,
+  pilotRank,
+  promotions,
   recordSortie,
 } from "./campaign";
 
@@ -71,17 +74,45 @@ describe("campaign", () => {
     duel.battle.aircraft.find((aircraft) => aircraft.id === second)!.destroyed = true;
     const resting = campaign.pilots.find((pilot) => !flight.includes(pilot.id))!;
     resting.hits = 1;
-    const next = recordSortie(campaign, flight, duel, "victory", { [first!]: 2 });
+    const next = recordSortie(campaign, flight, duel, "victory", { [first!]: 1 });
     const pilot = (id: string) => next.pilots.find((entry) => entry.id === id)!;
     expect(pilot(first!).hits).toBe(1 + CAMPAIGN_TUNING.repairWhenFlown);
-    expect(pilot(first!).victories).toBe(2);
+    expect(pilot(first!).victories).toBe(1);
     expect(pilot(first!).sorties).toBe(1);
     expect(pilot(second!).lost).toBe(true);
     expect(pilot(resting.id).hits).toBe(3);
     expect(next.nextSortie).toBe(1);
-    expect(next.results).toEqual([{ outcome: "victory", victories: 2, lost: 1 }]);
+    expect(next.results).toEqual([{ outcome: "victory", victories: 1, lost: 1 }]);
     expect(activePilots(next).length).toBeGreaterThanOrEqual(CAMPAIGN_SORTIES[1]?.flyers ?? 0);
     expect(campaign.nextSortie).toBe(0);
+  });
+
+  it("promotes by victories: veterans repair fully, aces fly with an extra heart", () => {
+    const campaign = createCampaign(11, 3);
+    const flight = defaultFlyers(campaign);
+    const [first, second] = flight;
+    campaign.pilots.find((pilot) => pilot.id === second)!.victories = 4;
+    const duel = createSortieDuel(campaign, flight, 5);
+    duel.hits[first!] = 1;
+    duel.hits[second!] = 1;
+    const next = recordSortie(campaign, flight, duel, "victory", { [first!]: 2, [second!]: 1 });
+    const pilot = (id: string) => next.pilots.find((entry) => entry.id === id)!;
+    expect(pilotRank(pilot(first!))).toBe("veteran");
+    expect(pilot(first!).hits).toBe(3);
+    expect(pilotRank(pilot(second!))).toBe("ace");
+    expect(pilotMaxHits(pilot(second!))).toBe(3 + CAMPAIGN_TUNING.aceExtraHits);
+    expect(pilot(second!).hits).toBe(4);
+    expect(
+      promotions(campaign, next).map(({ pilot: promoted, rank }) => [promoted.id, rank]),
+    ).toEqual([
+      [first, "veteran"],
+      [second, "ace"],
+    ]);
+    const nextFlight = [first!, second!, ...defaultFlyers(next)]
+      .filter((id, index, all) => all.indexOf(id) === index)
+      .slice(0, currentSortie(next)!.flyers);
+    expect(createSortieDuel(next, nextFlight, 9).hits[second!]).toBe(4);
+    expect(pilotRank({ victories: 0 })).toBe("rookie");
   });
 
   it("always has enough pilots to fly, and ends after the last sortie", () => {

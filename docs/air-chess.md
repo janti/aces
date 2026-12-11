@@ -42,7 +42,8 @@ There is no energy, ammo, or component damage in this mode.
 - **Sorties** (`CAMPAIGN_SORTIES`): Dawn patrol (2 against two Albatroses), Line patrol (2 against Albatros + Dr.I), Jasta at noon (3 against two Albatroses + Dr.I), Triplane trouble (3 against Albatros + two Dr.Is), The big show (4 against three Albatroses + Dr.I). The board grows with the bigger flight (`boardForFlightSize`), and every sortie has clouds.
 - **Choosing the flight.** The briefing suggests the healthiest pilots (`defaultFlyers`); tapping a pilot swaps them in.
 - **Carried damage.** A pilot starts a sortie with the hit points left from the last one (`createSortieDuel`). After a sortie, those who flew repair one hit and those who rested repair fully (`recordSortie`).
-- **Victories** go to the last shooter to hit each aircraft that went down (`creditVictories`). Five victories make an ace (a badge on the briefing).
+- **Victories** go to the last shooter to hit each aircraft that went down (`creditVictories`).
+- **Ranks** (`pilotRank`, `CAMPAIGN_TUNING`): two victories make a **veteran**, repaired fully after every sortie, flown or not; five make an **ace**, who also flies with one extra hit point (`pilotMaxHits`; only the campaign sets it, `game-core` just carries `hits`). A promotion counts from the sortie it is earned in, and the end-of-sortie card names it (`promotions`). The briefing shows the badge, with the perk as its tooltip.
 - **Losses.** A pilot whose aircraft was shot down is lost; one that left the board comes home. Rookie Camels are enlisted until the next sortie can be flown.
 - **End.** After five sorties the summary rates the squadron by sorties won, with the best pilot named. A lost sortie does not end the campaign.
 

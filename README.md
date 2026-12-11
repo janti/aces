@@ -58,7 +58,7 @@ Open the address Vite prints (usually `http://localhost:5173`).
 
 ### Campaign
 
-**New campaign** in the picker starts five sorties with one squadron of four (three Camels and a SPAD), against the opponent level picked at the start. Before each sortie a briefing shows the enemy flight and lets you choose who flies (two, then three, then all four). Pilots keep their damage between sorties: a pilot who flew gets one hit repaired, a pilot who rested is fully repaired. Each victory goes to the pilot who landed the last hit; five make an ace. A pilot shot down is gone, and a rookie Camel takes the empty seat. Progress is saved in the browser after every sortie (**Continue campaign**), and the last briefing gives the squadron a rating.
+**New campaign** on the title screen starts five sorties with one squadron of four (three Camels and a SPAD), against the opponent level picked at the start. Before each sortie a briefing shows the enemy flight and lets you choose who flies (two, then three, then all four). Pilots keep their damage between sorties: a pilot who flew gets one hit repaired, a pilot who rested is fully repaired. Each victory goes to the pilot who landed the last hit. Two victories make a **veteran**, who is fully repaired after every sortie; five make an **ace**, who also flies with a fourth heart. A pilot shot down is gone, and a rookie Camel takes the empty seat. Progress is saved in the browser after every sortie (**Continue campaign**), and the last briefing gives the squadron a rating.
 
 ### Camera, sound and controls
 

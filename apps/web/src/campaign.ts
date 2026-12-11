@@ -55,9 +55,21 @@ export const CAMPAIGN_TUNING = {
   replacementType: SOPWITH_CAMEL.id,
   /** Hit points repaired after a sortie for a pilot who flew it; resting pilots repair fully. */
   repairWhenFlown: 1,
-  /** Victories that make a pilot an ace. */
+  /** Victories that make a pilot a veteran: repaired fully after every sortie. */
+  veteranVictories: 2,
+  /** Victories that make a pilot an ace: also flies with one extra hit point. */
   aceVictories: 5,
+  aceExtraHits: 1,
 } as const;
+
+export type PilotRank = "rookie" | "veteran" | "ace";
+
+/** Badge text and the perk the rank brings, for the briefing and the help. */
+export const RANK_INFO: Readonly<Record<PilotRank, { label: string; perk: string }>> = {
+  rookie: { label: "", perk: "" },
+  veteran: { label: "VETERAN", perk: "Repaired fully after every sortie" },
+  ace: { label: "ACE", perk: "Repaired fully after every sortie, and one extra heart" },
+};
 
 const PILOT_NAMES = [
   "Ashby",
@@ -167,6 +179,33 @@ export function isAce(pilot: CampaignPilot): boolean {
   return pilot.victories >= CAMPAIGN_TUNING.aceVictories;
 }
 
+export function pilotRank(pilot: Pick<CampaignPilot, "victories">): PilotRank {
+  if (pilot.victories >= CAMPAIGN_TUNING.aceVictories) {
+    return "ace";
+  }
+  return pilot.victories >= CAMPAIGN_TUNING.veteranVictories ? "veteran" : "rookie";
+}
+
+/** Hit points this pilot flies with when fully repaired: the type's, plus the ace's extra. */
+export function pilotMaxHits(pilot: Pick<CampaignPilot, "typeId" | "victories">): number {
+  return maxHitsFor(pilot.typeId) + (pilotRank(pilot) === "ace" ? CAMPAIGN_TUNING.aceExtraHits : 0);
+}
+
+/** Pilots whose rank went up between two campaign states, with the new rank. */
+export function promotions(
+  before: CampaignState,
+  after: CampaignState,
+): { pilot: CampaignPilot; rank: PilotRank }[] {
+  const order: PilotRank[] = ["rookie", "veteran", "ace"];
+  return after.pilots.flatMap((pilot) => {
+    const previous = before.pilots.find((entry) => entry.id === pilot.id);
+    const rank = pilotRank(pilot);
+    return previous !== undefined && order.indexOf(rank) > order.indexOf(pilotRank(previous))
+      ? [{ pilot, rank }]
+      : [];
+  });
+}
+
 /** Suggested flight for the next sortie: the healthiest pilots, then the most victories. */
 export function defaultFlyers(state: CampaignState): string[] {
   const sortie = currentSortie(state);
@@ -216,7 +255,7 @@ export function createSortieDuel(
   );
   const duel = withClouds(battle);
   for (const pilot of pilots) {
-    duel.hits[pilot.id] = Math.max(1, Math.min(pilot.hits, maxHitsFor(pilot.typeId)));
+    duel.hits[pilot.id] = Math.max(1, Math.min(pilot.hits, pilotMaxHits(pilot)));
   }
   return duel;
 }
@@ -260,15 +299,16 @@ export function recordSortie(
     if (pilot.lost) {
       continue;
     }
-    const max = maxHitsFor(pilot.typeId);
     if (!flyerIds.includes(pilot.id)) {
-      pilot.hits = max;
+      pilot.hits = pilotMaxHits(pilot);
       continue;
     }
     pilot.sorties += 1;
     const credit = victories[pilot.id] ?? 0;
     pilot.victories += credit;
     won += credit;
+    // After the credit, so a pilot promoted this sortie already repairs as the new rank.
+    const max = pilotMaxHits(pilot);
     const aircraft = finalDuel.battle.aircraft.find((entry) => entry.id === pilot.id);
     if (aircraft?.destroyed === true) {
       pilot.lost = true;
@@ -277,7 +317,8 @@ export function recordSortie(
       continue;
     }
     const left = finalDuel.hits[pilot.id] ?? pilot.hits;
-    pilot.hits = Math.min(max, left + CAMPAIGN_TUNING.repairWhenFlown);
+    pilot.hits =
+      pilotRank(pilot) === "rookie" ? Math.min(max, left + CAMPAIGN_TUNING.repairWhenFlown) : max;
   }
   next.results.push({ outcome, victories: won, lost });
   next.nextSortie += 1;
