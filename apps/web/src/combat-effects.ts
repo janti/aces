@@ -86,7 +86,17 @@ export class CombatEffects {
     this.labels.length = 0;
   }
 
-  public playFire(from: AircraftView, to: AircraftView, quality: ShotQuality, miss = false): void {
+  /**
+   * Tracers from the shooter's nose to the target. `noseAngle` is where the nose points
+   * (the shooter yaws onto the target first); without it the guns point straight at the target.
+   */
+  public playFire(
+    from: AircraftView,
+    to: AircraftView,
+    quality: ShotQuality,
+    miss = false,
+    noseAngle?: number,
+  ): void {
     const rng = this.rng(from.container.x + to.container.y);
     const color = QUALITY_COLOR[quality];
     const x1 = from.container.x;
@@ -98,11 +108,13 @@ export class CombatEffects {
     const length = Math.hypot(dx, dy) || 1;
     const ux = dx / length;
     const uy = dy / length;
-    const nose: Point = { x: x1 + ux * 20, y: y1 + uy * 20 };
+    const noseX = noseAngle === undefined ? ux : Math.cos(noseAngle);
+    const noseY = noseAngle === undefined ? uy : Math.sin(noseAngle);
+    const nose: Point = { x: x1 + noseX * 20, y: y1 + noseY * 20 };
     const overshoot = miss ? 70 : 0;
     const spread = quality === "excellent" ? 5 : quality === "good" ? 9 : 15;
 
-    this.muzzleFlash(nose, Math.atan2(uy, ux), quality);
+    this.muzzleFlash(nose, Math.atan2(noseY, noseX), quality);
 
     const count = PRESENTATION.combat.tracerCount + QUALITY_TRACER_BONUS[quality];
     const burstWindow = PRESENTATION.combat.fireBurstDuration;

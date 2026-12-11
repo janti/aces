@@ -84,7 +84,11 @@ export function createAircraftView(scene: Scene, aircraft: AircraftState): Aircr
       ? scene.add.image(0, 0, visual.textureKey).setDisplaySize(64, 64)
       : undefined;
   const flame = scene.add.graphics();
-  const sprite = scene.add.container(0, 0, portrait === undefined ? [art, flame] : [art, portrait, flame]);
+  const sprite = scene.add.container(
+    0,
+    0,
+    portrait === undefined ? [art, flame] : [art, portrait, flame],
+  );
   const selectionRing = scene.add.graphics();
   const label = scene.add
     .text(0, 0, "", {
@@ -149,7 +153,10 @@ export function placeAircraftView(view: AircraftView, hexPos: Hex): void {
 
 export function paintAircraftView(
   view: AircraftView,
-  aircraft: Pick<AircraftState, "heading" | "side" | "altitude" | "destroyed" | "disengaged" | "typeId"> & {
+  aircraft: Pick<
+    AircraftState,
+    "heading" | "side" | "altitude" | "destroyed" | "disengaged" | "typeId"
+  > & {
     damage?: AircraftState["damage"];
   },
   callsign: string,
@@ -175,7 +182,8 @@ export function paintAircraftView(
     view.label.setText(callsign);
   }
 
-  const showRelative = options.showRelative === true && options.relativeAltitude !== undefined && !out;
+  const showRelative =
+    options.showRelative === true && options.relativeAltitude !== undefined && !out;
   view.relativeLabel.setVisible(showRelative);
   if (showRelative && options.relativeAltitude !== undefined) {
     view.relativeLabel.setText(formatRelativeAltitude(options.relativeAltitude));
@@ -194,7 +202,11 @@ export function paintAircraftView(
       view.portrait.setTint(stain);
     }
   }
-  paintEngineFlame(view, aircraft.damage?.engine ?? 0, aircraft.destroyed === true || view.destroying);
+  paintEngineFlame(
+    view,
+    aircraft.damage?.engine ?? 0,
+    aircraft.destroyed === true || view.destroying,
+  );
   applySpriteTransform(view, aircraft.heading, view.visualScale, view.bank);
   layoutAircraftChrome(view);
   paintShadow(view, aircraft.altitude, aircraft.side, out);
@@ -215,8 +227,86 @@ export function applySpriteTransform(
   view.bank = usedBank;
   view.heading = heading;
   view.sprite.setRotation(headingRotation(heading) + usedBank * 0.15);
-  view.sprite.setScale(scale * squash * PRESENTATION.aircraftBaseScale, scale * PRESENTATION.aircraftBaseScale);
+  view.sprite.setScale(
+    scale * squash * PRESENTATION.aircraftBaseScale,
+    scale * PRESENTATION.aircraftBaseScale,
+  );
   layoutAircraftChrome(view);
+}
+
+/**
+ * How far (radians, signed) the nose must yaw from its heading to point at a target,
+ * clamped to `max`. Pure presentation: the board heading never changes.
+ */
+export function aimYaw(
+  from: { x: number; y: number },
+  to: { x: number; y: number },
+  headingRadians: number,
+  max: number,
+): number {
+  const bearing = Math.atan2(to.y - from.y, to.x - from.x);
+  let delta = bearing - headingRadians;
+  while (delta > Math.PI) {
+    delta -= Math.PI * 2;
+  }
+  while (delta < -Math.PI) {
+    delta += Math.PI * 2;
+  }
+  return Math.max(-max, Math.min(max, delta));
+}
+
+function restingRotation(view: AircraftView): number {
+  return headingRotation(view.heading) + view.bank * 0.15;
+}
+
+/** Swing the nose onto a target for a burst; resolves when it points there. Returns the nose angle. */
+export function yawToward(
+  scene: Scene,
+  view: AircraftView,
+  target: { x: number; y: number },
+): Promise<number> {
+  const base = headingRotation(view.heading);
+  const yaw = aimYaw(
+    { x: view.container.x, y: view.container.y },
+    target,
+    base,
+    PRESENTATION.combat.aimYawMax,
+  );
+  const aimed = base + yaw;
+  if (prefersReducedMotion() || view.destroying || Math.abs(yaw) < 0.05) {
+    return Promise.resolve(view.destroying ? base : aimed);
+  }
+  scene.tweens.killTweensOf(view.sprite);
+  return new Promise((resolve) => {
+    // A timer, not only the tween's callbacks: a tween killed by a hit flash must not stall playback.
+    window.setTimeout(() => {
+      resolve(aimed);
+    }, PRESENTATION.combat.aimInMs);
+    scene.tweens.add({
+      targets: view.sprite,
+      rotation: restingRotation(view) + yaw,
+      duration: PRESENTATION.combat.aimInMs,
+      ease: "Sine.easeOut",
+    });
+  });
+}
+
+/** Ease the nose back onto the board heading after a burst. */
+export function yawBack(scene: Scene, view: AircraftView): void {
+  const rest = restingRotation(view);
+  if (view.destroying || Math.abs(view.sprite.rotation - rest) < 0.01) {
+    return;
+  }
+  if (prefersReducedMotion()) {
+    view.sprite.setRotation(rest);
+    return;
+  }
+  scene.tweens.add({
+    targets: view.sprite,
+    rotation: rest,
+    duration: PRESENTATION.combat.aimReturnMs,
+    ease: "Sine.easeInOut",
+  });
 }
 
 export function flashAircraftHit(scene: Scene, view: AircraftView): void {
@@ -287,7 +377,12 @@ function paintShadow(view: AircraftView, altitude: number, _side: Side, hidden: 
   const x = Math.cos(bearing) * visual.offset;
   const y = Math.sin(bearing) * visual.offset;
   view.shadow.fillStyle(0x1a1810, visual.opacity);
-  view.shadow.fillEllipse(x, y, 28 * visual.scale, 12 * visual.scale * PRESENTATION.shadow.softness);
+  view.shadow.fillEllipse(
+    x,
+    y,
+    28 * visual.scale,
+    12 * visual.scale * PRESENTATION.shadow.softness,
+  );
 }
 
 function paintSelectionRing(
@@ -301,7 +396,11 @@ function paintSelectionRing(
     return;
   }
   const radius = 20 + view.visualScale * 20;
-  view.selectionRing.lineStyle(selected ? 3 : 2, selected ? COLORS.selectedStroke : COLORS.orderedStroke, selected ? 0.95 : 0.7);
+  view.selectionRing.lineStyle(
+    selected ? 3 : 2,
+    selected ? COLORS.selectedStroke : COLORS.orderedStroke,
+    selected ? 0.95 : 0.7,
+  );
   view.selectionRing.strokeCircle(0, 0, radius);
   if (selected) {
     view.selectionRing.lineStyle(1, COLORS.selectedFill, 0.5);
@@ -348,5 +447,8 @@ export function bankForHeadingChange(from: Direction, to: Direction): number {
   if (steps === -3) {
     steps = 3;
   }
-  return Math.max(-PRESENTATION.bank.max, Math.min(PRESENTATION.bank.max, steps * PRESENTATION.bank.perHeadingStep));
+  return Math.max(
+    -PRESENTATION.bank.max,
+    Math.min(PRESENTATION.bank.max, steps * PRESENTATION.bank.perHeadingStep),
+  );
 }

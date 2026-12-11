@@ -46,6 +46,8 @@ import {
   placeAircraftView,
   aircraftCallsign,
   shortestRotation,
+  yawBack,
+  yawToward,
   type AircraftView,
 } from "../aircraft-view";
 import { headingRotation } from "../aircraft-art";
@@ -2336,12 +2338,18 @@ export class BattleScene extends Scene {
         if (fromView === undefined || toView === undefined || effects === undefined) {
           continue;
         }
-        effects.playFire(fromView, toView, event.quality);
+        // Guns are fixed in the nose: swing it onto the target, fire, then swing back.
+        const noseAngle = await yawToward(this, fromView, {
+          x: toView.container.x,
+          y: toView.container.y,
+        });
+        effects.playFire(fromView, toView, event.quality, false, noseAngle);
         this.audio.play("gun", {
           pan: this.panAt(fromView.container.x),
           intensity: shotIntensity(event.quality),
         });
         await this.wait(reduced ? 0 : PRESENTATION.combat.fireBurstDuration);
+        yawBack(this, fromView);
         continue;
       }
 

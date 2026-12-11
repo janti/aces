@@ -65,6 +65,10 @@ export const PRESENTATION = {
     hitSparkCount: 10,
     cameraShakeHit: 0.012,
     cameraShakeExcellent: 0.02,
+    /** The shooter yaws its nose onto the target for the burst (guns are fixed forward), then back. */
+    aimYawMax: 1.15,
+    aimInMs: 130,
+    aimReturnMs: 340,
   },
   smoke: {
     maxPuffsPerAircraft: 8,

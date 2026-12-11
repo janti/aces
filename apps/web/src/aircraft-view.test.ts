@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { aircraftCallsign, aircraftChromeLayout } from "./aircraft-view";
+import { aimYaw, aircraftCallsign, aircraftChromeLayout } from "./aircraft-view";
 import { PRESENTATION } from "./presentation-tuning";
 
 describe("aircraftChromeLayout", () => {
@@ -28,5 +28,23 @@ describe("aircraftCallsign", () => {
     expect(aircraftCallsign(roster[2]!, roster)).toBe("C2");
     expect(aircraftCallsign(roster[3]!, roster)).toBe("S1");
     expect(aircraftCallsign(roster[4]!, roster)).toBe("D1");
+  });
+});
+
+describe("aimYaw", () => {
+  const origin = { x: 0, y: 0 };
+
+  it("is zero dead ahead and signed toward the side the target is on", () => {
+    expect(aimYaw(origin, { x: 10, y: 0 }, 0, 1.2)).toBeCloseTo(0);
+    expect(aimYaw(origin, { x: 10, y: 10 }, 0, 1.2)).toBeCloseTo(Math.PI / 4);
+    expect(aimYaw(origin, { x: 10, y: -10 }, 0, 1.2)).toBeCloseTo(-Math.PI / 4);
+  });
+
+  it("takes the short way round across ±π and clamps to the limit", () => {
+    expect(aimYaw(origin, { x: -10, y: -1 }, Math.PI - 0.05, 1.2)).toBeCloseTo(
+      Math.atan2(-1, -10) + Math.PI * 2 - (Math.PI - 0.05),
+    );
+    expect(aimYaw(origin, { x: 0, y: 10 }, 0, 0.5)).toBe(0.5);
+    expect(aimYaw(origin, { x: 0, y: -10 }, 0, 0.5)).toBe(-0.5);
   });
 });
