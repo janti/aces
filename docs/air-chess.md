@@ -48,6 +48,10 @@ There is no energy, ammo, or component damage in this mode.
 
 In an AI-against-AI run (level 3 on both sides, 6 campaigns) the allied squadron won 2 or 3 sorties of 5, scored 9–12 victories and lost 7–11 pilots per campaign; the most successful pilot scored 2–3. Against the same level, a careful player should do better than the AI does against itself.
 
+## Training flight
+
+`apps/web/src/training.ts` (pure, tested). **Training flight** on the main menu is the Duel on a fixed layout (`TRAINING_SEED`) against the easiest AI (`TRAINING_AI_LEVEL`, whatever level the menu shows). A paper note from the instructor follows the player (`coachNote`): the ghosts and their rings, what the picked ghost means, the alternating turns, then one rule per move (gun lanes, tail shots, clouds), then advice from the score, and the result. FLY AGAIN repeats the same layout.
+
 ## Aircraft
 
 Traits are data on the aircraft type (`AircraftTypeDefinition.duel` in `game-data`), turned into a `DuelProfile` by `getDuelProfile`. The engine never branches on type ids.

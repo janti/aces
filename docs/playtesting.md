@@ -17,7 +17,7 @@ DEBUG (optional, not the player UI): tap **DEBUG** under MENU or open `http://lo
 
 ## How to play a match
 
-- Pick an opponent **1 Easy** through **5 Ace**, then tap a battle to take off. **HOW TO PLAY** (also under MENU, or `H`) explains the rules, the ghost hints, and each aircraft type.
+- New players: **Training flight** first (a duel with instructor notes). Otherwise pick an opponent **Easy** through **Ace**, then tap a battle to take off. **HOW TO PLAY** (also under MENU, or `H`) explains the rules, the ghost hints, and each aircraft type.
 - Sides alternate, one aircraft per move. On your move, tap any of your aircraft that has not flown this round; a **✓** marks aircraft (either side) that have flown. Labels: C = Camel, S = SPAD, A = Albatros, D = Dr.I.
 - The selected aircraft shows **ghost planes**: one per legal maneuver, at its end pose. ▲ / ▼ mark climbs and dives. Ring hints: ✛ you fire, ! you are fired on, ⇄ both, ⚠ the enemy can hit you on its next turn. The orange shade is where enemy guns can reach next.
 - Tap a ghost: it turns gold, its path is drawn and the dock says what it leads to. Tap it again or **FLY** to fly it. **CANCEL** takes the pick back.
@@ -39,7 +39,8 @@ Work through these on desktop mouse and on a landscape phone.
 - [ ] Clouds read clearly on the map; shots into, out of and through them never happen, and lanes stop at them.
 - [ ] Ghost hints match what happens: ✛ moves fire, ! moves get fired on, ⚠ moves get punished if the enemy wants to.
 - [ ] The enemy's runs of moves are announced and easy to follow.
-- [ ] Victory, defeat, FLY AGAIN and MAIN MENU work. Changing battle does not leave a stray tap on the map.
+- [ ] Victory, defeat, FLY AGAIN and MAIN MENU work.
+- [ ] Training flight: the instructor note changes with the pick, the enemy's move and each of your first four moves, ends with the result, and does not cover the Camel; FLY AGAIN repeats the same layout. Changing battle does not leave a stray tap on the map.
 - [ ] A campaign can be played through all five sorties; damage, victories, losses and rookies carry over, and Continue campaign survives a page reload.
 - [ ] Phone landscape: title screen, quick battle page, board, dock and FLY are usable without hover, right-click or a keyboard.
 - [ ] Low altitude draws larger than high altitude (ALT 0 biggest, ALT 4 smallest).

@@ -54,6 +54,7 @@ import { interpolateSpriteScale, spriteScaleForAltitude } from "../altitude-pres
 import { AudioManager, panForWorldX } from "../audio";
 import { CloudShadows } from "../cloud-shadows";
 import { TitleMusic } from "../title-music";
+import { coachNote, TRAINING_AI_LEVEL, TRAINING_SEED, type TrainingFacts } from "../training";
 import { DUEL_CLOUD_STYLE, drawDuelClouds } from "../duel-clouds-view";
 import { drawBattlefield, NML_OVERLAY_TEXTURE, paintNoMansLandOverlay } from "../battlefield";
 import {
@@ -155,6 +156,8 @@ export class BattleScene extends Scene {
   /** Saved campaign, if any; `campaignMode` is true while one of its sorties is on the board. */
   private campaign: CampaignState | undefined;
   private campaignMode = false;
+  /** Training flight: fixed duel, easiest AI, instructor notes. */
+  private trainingMode = false;
   private campaignFlight: string[] = [];
   private sortieVictories: Record<string, number> = {};
   private sortieRecorded = false;
@@ -328,6 +331,13 @@ export class BattleScene extends Scene {
           this.startScenario(kind);
         };
       }
+    }
+    const trainingButton = document.getElementById("training-btn");
+    if (trainingButton instanceof HTMLButtonElement) {
+      trainingButton.onclick = (event) => {
+        event.stopPropagation();
+        this.startScenario("1v1", true);
+      };
     }
 
     const picker = document.getElementById("scenario-picker");
@@ -802,6 +812,9 @@ export class BattleScene extends Scene {
       }
       return createSortieDuel(campaign, this.campaignFlight, nextBattleSeed());
     }
+    if (this.trainingMode) {
+      return createScenarioDuel("1v1", TRAINING_SEED);
+    }
     return this.scenario === undefined
       ? undefined
       : createScenarioDuel(this.scenario, nextBattleSeed());
@@ -1108,6 +1121,7 @@ export class BattleScene extends Scene {
       return;
     }
     this.campaignMode = true;
+    this.trainingMode = false;
     this.aiDifficulty = campaign.difficulty;
     this.syncDifficultyButtons();
     this.suppressBoardSelect = true;
@@ -1221,6 +1235,7 @@ export class BattleScene extends Scene {
       return;
     }
     this.campaignMode = false;
+    this.trainingMode = false;
     this.setCampaignPanelOpen(false);
     this.syncCampaignPicker();
     this.setMenuPage("main");
@@ -1277,12 +1292,13 @@ export class BattleScene extends Scene {
     }
   }
 
-  private startScenario(kind: ScenarioKind): void {
+  private startScenario(kind: ScenarioKind, training = false): void {
     if (this.executing) {
       return;
     }
     this.scenario = kind;
     this.campaignMode = false;
+    this.trainingMode = training;
     this.suppressBoardSelect = true;
     // The picker click may never reach the canvas; never let the guard swallow a later real tap.
     window.setTimeout(() => {
@@ -1963,7 +1979,7 @@ export class BattleScene extends Scene {
       const choice = chooseDuelMove(
         duel,
         getDuelProfile,
-        duelAiSettings(this.aiDifficulty),
+        duelAiSettings(this.enemyLevel()),
         createRng(duel.battle.seed + duel.round * 101 + duel.moved.length),
       );
       if (choice === undefined) {
@@ -2489,7 +2505,7 @@ export class BattleScene extends Scene {
     const lines: string[] = [];
     if (this.debugFlags.seed) {
       lines.push(
-        `Seed ${String(this.battle.seed)}  turn ${String(this.battle.turn)}  AI ${String(this.aiDifficulty)} ${AI_DIFFICULTY_LABELS[this.aiDifficulty].name}`,
+        `Seed ${String(this.battle.seed)}  turn ${String(this.battle.turn)}  AI ${String(this.enemyLevel())} ${AI_DIFFICULTY_LABELS[this.enemyLevel()].name}`,
       );
     }
     if (this.debugFlags.visual) {
@@ -2533,8 +2549,68 @@ export class BattleScene extends Scene {
     this.orderRosterEl.textContent = lines.join("\n");
   }
 
+  /** The AI level actually flying: training always uses the easiest. */
+  private enemyLevel(): AiDifficulty {
+    return this.trainingMode ? TRAINING_AI_LEVEL : this.aiDifficulty;
+  }
+
+  /** Show the instructor's note for the training flight (hidden in every other battle). */
+  private updateCoach(): void {
+    const panel = document.getElementById("coach");
+    const active =
+      this.trainingMode &&
+      this.duel !== undefined &&
+      !document.body.classList.contains("picking-scenario");
+    document.body.classList.toggle("training", active);
+    if (panel === null) {
+      return;
+    }
+    panel.hidden = !active;
+    const duel = this.duel;
+    if (!active || duel === undefined) {
+      return;
+    }
+    const result = evaluateBattle(this.battle, PLAYER_SIDE);
+    const player = this.battle.aircraft.find((aircraft) => aircraft.side === PLAYER_SIDE);
+    const enemy = this.battle.aircraft.find((aircraft) => aircraft.side !== PLAYER_SIDE);
+    const hitsLost = (aircraft: AircraftState | undefined): number =>
+      aircraft === undefined ? 0 : maxHitsFor(aircraft.typeId) - (duel.hits[aircraft.id] ?? 0);
+    const pending = this.pendingDuelOrder();
+    const selected = this.selectedAircraft();
+    const facts: TrainingFacts = {
+      outcome: result.outcome === "ongoing" ? undefined : result.outcome,
+      playerToMove: !this.executing && this.duelPlayerMovableIds().size > 0,
+      ownSelected: selected?.side === PLAYER_SIDE && this.maneuverPickerOpen,
+      pending:
+        pending === undefined
+          ? undefined
+          : (this.duelHintFor(pending.aircraftId, pending.maneuverId) ?? "none"),
+      // Training is a duel: one player move per finished round, plus this round's if flown.
+      movesFlown: duel.round - 1 + (player !== undefined && duel.moved.includes(player.id) ? 1 : 0),
+      enemyHitsLost: hitsLost(enemy),
+      playerHitsLost: hitsLost(player),
+    };
+    const note = coachNote(facts);
+    if (panel.dataset.step === note.step) {
+      return;
+    }
+    panel.dataset.step = note.step;
+    const title = panel.querySelector(".coach-title");
+    const text = panel.querySelector(".coach-text");
+    if (title !== null) {
+      title.textContent = note.title;
+    }
+    if (text !== null) {
+      text.textContent = note.text;
+    }
+    panel.classList.remove("coach-new");
+    void panel.offsetWidth;
+    panel.classList.add("coach-new");
+  }
+
   private updateHud(): void {
     this.updateScoreboard();
+    this.updateCoach();
     const result = evaluateBattle(this.battle, PLAYER_SIDE);
     const finished = this.matchFinished();
     const playerTurn = this.duelPlayerMovableIds().size > 0;
@@ -2549,8 +2625,12 @@ export class BattleScene extends Scene {
     this.audio.setEngine(this.scenario !== undefined && !finished, false);
     this.syncMatchBanner();
 
-    const aiName = AI_DIFFICULTY_LABELS[this.aiDifficulty].name;
-    const battleName = this.scenario === undefined ? "" : SCENARIOS[this.scenario].name;
+    const aiName = AI_DIFFICULTY_LABELS[this.enemyLevel()].name;
+    const battleName = this.trainingMode
+      ? "Training"
+      : this.scenario === undefined
+        ? ""
+        : SCENARIOS[this.scenario].name;
     if (this.turnReadout !== null) {
       this.turnReadout.textContent =
         this.duel === undefined
@@ -2685,7 +2765,7 @@ export class BattleScene extends Scene {
     if (detail !== null) {
       detail.textContent = this.campaignMode
         ? this.sortieReport()
-        : `Enemy aircraft out: ${String(downed)} · yours lost: ${String(lost)} · ${String(this.duel?.round ?? 1)} rounds vs ${AI_DIFFICULTY_LABELS[this.aiDifficulty].name}`;
+        : `Enemy aircraft out: ${String(downed)} · yours lost: ${String(lost)} · ${String(this.duel?.round ?? 1)} rounds vs ${AI_DIFFICULTY_LABELS[this.enemyLevel()].name}`;
     }
     const again = document.getElementById("again-btn");
     if (again !== null) {

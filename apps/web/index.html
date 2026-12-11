@@ -105,6 +105,10 @@
             <span class="menu-btn-label">Quick battle</span>
             <span class="menu-btn-detail">Duel, patrol or squadron</span>
           </button>
+          <button id="training-btn" class="menu-btn" type="button">
+            <span class="menu-btn-label">Training flight</span>
+            <span class="menu-btn-detail">Learn air chess with an instructor</span>
+          </button>
           <button id="picker-help-btn" class="menu-btn" type="button">
             <span class="menu-btn-label">How to play</span>
           </button>
@@ -204,6 +208,11 @@
         <path d="M10 2 L12 8 L18 10 L12 12 L10 18 L8 12 L2 10 L8 8 Z" fill="#1c1c1c" />
       </svg>
     </div>
+    <aside id="coach" hidden aria-live="polite">
+      <span class="coach-kicker">Instructor</span>
+      <strong class="coach-title"></strong>
+      <p class="coach-text"></p>
+    </aside>
     <div id="turn-toast" aria-live="polite"></div>
     <div id="planning-dock">
       <div id="dock-status">

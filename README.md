@@ -41,7 +41,7 @@ Open the address Vite prints (usually `http://localhost:5173`).
 
 <img src="docs/images/menu.jpg" alt="Title screen: dusk dogfight over the front, with New campaign, Quick battle and How to play" width="420" align="right">
 
-1. **Pick an opponent and a battle.** The title screen offers **New campaign** (or **Continue campaign**), **Quick battle** and **How to play**; enemy pilots run from **Easy** to **Ace**. In Quick battle, **Duel** is a 1v1 Camel against an Albatros. **Patrol** is a mixed 2v2 (Camel and SPAD against Albatros and Dr.I). **Squadron** is the full 4v4 (three Camels and a SPAD against three Albatroses and a Dr.I). You fly the allied side from the south.
+1. **Pick an opponent and a battle.** The title screen offers **New campaign** (or **Continue campaign**), **Quick battle**, **Training flight** and **How to play**; new players should start with Training flight, a duel where an instructor explains each step; enemy pilots run from **Easy** to **Ace**. In Quick battle, **Duel** is a 1v1 Camel against an Albatros. **Patrol** is a mixed 2v2 (Camel and SPAD against Albatros and Dr.I). **Squadron** is the full 4v4 (three Camels and a SPAD against three Albatroses and a Dr.I). You fly the allied side from the south.
 2. **Choose who flies.** On your move, tap any of your aircraft that has not flown this round.
 3. **Tap a ghost.** One ghost per legal maneuver, at its end pose; ▲ / ▼ mark climbs and dives. The picked ghost turns gold and the dock says what it leads to. Tap it again (or **FLY**) to fly it; **CANCEL** takes the pick back.
 4. **Watch the answer.** The enemy flies one aircraft back, and so on. When one side has flown everything in a round, the other flies its remaining aircraft in a row.
