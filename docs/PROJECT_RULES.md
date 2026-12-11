@@ -4,24 +4,25 @@ You are the primary implementation agent for this repository.
 
 We are building a browser-first, turn-based World War I aerial combat strategy game.
 
-The core gameplay is simultaneous maneuver planning on a hex grid.
+The core gameplay is **air chess**: alternating maneuvers on a hex grid, with full information and no dice.
 
 The player does not select destination hexes. Aircraft select maneuvers representing flight paths.
 
 The core gameplay loop is:
 
-1. Inspect the tactical situation.
-2. Select one maneuver for each aircraft.
-3. Enemy AI selects its maneuvers.
-4. Press EXECUTE.
-5. All aircraft execute their maneuvers simultaneously.
-6. Firing opportunities occur during movement.
-7. Damage is resolved.
-8. Begin the next planning phase.
+1. Inspect the tactical situation. Every gun lane is visible.
+2. On your move, choose which of your aircraft flies (one that has not flown this round).
+3. Select one maneuver for it.
+4. FLY: the aircraft flies its maneuver.
+5. After the move, every gun with an enemy in its lane fires and hits.
+6. The enemy AI answers with one aircraft of its own.
+7. Sides keep alternating. Each aircraft flies once per round; a side with aircraft left over flies them in a row at the end of the round.
 
 The central gameplay idea is:
 
-"Predict where the enemy will fly and maneuver your aircraft into a firing position."
+"Choose who moves, and maneuver into a firing position without leaving yourself in the enemy's guns."
+
+Full mode rules: `docs/air-chess.md`.
 
 ## Technology
 
@@ -44,7 +45,7 @@ The architecture must allow the same game to later be packaged with:
 * Capacitor for iOS/Android
 * Tauri for Windows/macOS/Linux
 
-Do NOT implement Capacitor or Tauri during Milestone 1.
+Do NOT implement Capacitor or Tauri yet.
 
 ## Repository architecture
 
@@ -74,7 +75,7 @@ game-core contains pure TypeScript game rules:
 * maneuvers
 * battle state
 * orders
-* turn resolution
+* turn order and move resolution
 * firing
 * damage
 * deterministic RNG
@@ -143,6 +144,8 @@ Aircraft have at minimum:
 * damage
 * destroyed
 
+In air chess, hit points live in the duel state (`DuelState.hits`); energy, ammo and component damage are not used.
+
 Aircraft characteristics must come from data definitions.
 
 Never scatter logic such as:
@@ -163,7 +166,7 @@ Maneuvers define relative flight paths consisting of intermediate steps.
 
 Intermediate steps are important because firing occurs DURING movement.
 
-Aircraft types determine which maneuvers are available.
+Aircraft types determine which maneuvers are available. In air chess this comes from the type's duel profile (`duel` on the aircraft definition).
 
 ## Altitude
 
@@ -173,7 +176,7 @@ Use discrete tactical altitude:
 
 ## Energy
 
-Use discrete energy:
+Air chess has no energy economy. The simultaneous engine (below) uses discrete energy:
 
 0–3.
 
@@ -192,16 +195,14 @@ energy -1
 
 Keep all important numbers easy to tune.
 
-## Simultaneous execution
+## Turn structure
 
-Player and AI orders are selected before execution.
-
-Turn resolution belongs entirely to game-core.
+Move resolution belongs entirely to game-core.
 
 Conceptually:
 
 ```ts
-resolveTurn(state, playerOrders, aiOrders)
+applyDuelMove(state, aircraftId, maneuverId, getProfile)
 ```
 
 returns:
@@ -213,7 +214,11 @@ returns:
 }
 ```
 
-Phaser animates the events but never determines their gameplay outcome.
+The side to move, which aircraft may fly, and when a round ends are game-core decisions (`duelSideToMove`, `duelMovableAircraft`). Phaser animates the events but never determines their gameplay outcome.
+
+### Simultaneous engine (not in the web game)
+
+The earlier mode, where player and AI orders are chosen first and resolved together by `resolveTurn(state, playerOrders, aiOrders)`, stays in game-core with its tests because the Milestone 2 escort mission builds on it. The web game does not offer it. Do not delete it without asking.
 
 ## Battle events
 
@@ -233,15 +238,9 @@ Events contain game information, never Phaser-specific information.
 
 WW1 fighters primarily fire forward.
 
-Firing opportunities are checked after synchronized movement steps.
+In air chess, after every move each gun with an enemy in its gun lane (within one altitude level) fires and always hits: 1 damage, 2 from behind. Lane size comes from the type's duel profile.
 
-Firing can happen during a maneuver even if the target is no longer in the firing arc at the maneuver's final position.
-
-Shot quality for Milestone 1:
-
-* snapshot
-* good
-* excellent
+In the simultaneous engine, firing opportunities are checked after synchronized movement steps, can happen mid-maneuver, and have shot quality (snapshot / good / excellent).
 
 Do not implement realistic ballistics.
 
@@ -249,7 +248,9 @@ Do not implement realistic ballistics.
 
 Do not use generic 100 HP.
 
-Use component damage:
+Air chess uses a few hit points per aircraft (3 for every current type), set per type in data.
+
+The simultaneous engine uses component damage:
 
 * engine
 * wings
@@ -258,18 +259,18 @@ Use component damage:
 
 Damage should eventually influence gameplay.
 
-## Initial aircraft
+## Aircraft roster
 
-Milestone 1 only needs:
+Current fighters, each with a distinct role:
 
-* Sopwith Camel
-* Albatros D.V
+* Sopwith Camel (allied): turn fighter
+* SPAD XIII (allied): fast diver, no level turns
+* Albatros D.V (central): energy fighter, full throttle and diving turns
+* Fokker Dr.I (central): tight turns both ways, short guns, no dive
 
-Camel should favor tighter turning.
+The R.E.8 two-seater exists for the Milestone 2 mission and has no duel profile.
 
-Albatros should be a stable/general-purpose fighter.
-
-Do not over-optimize historical stats yet.
+New types are data: add a definition with a `duel` profile in game-data and a sprite in the presentation registry. Check balance with AI-vs-AI simulation before shipping a type. Do not over-optimize historical stats.
 
 ## AI
 
@@ -277,9 +278,9 @@ AI belongs in game-ai.
 
 AI must use game-core APIs.
 
-Start with simple heuristic maneuver scoring.
+The air chess AI is a small alpha-beta minimax over (aircraft, maneuver) moves with a node budget, so the strongest level stays responsive. The simultaneous engine keeps its heuristic maneuver scoring.
 
-Do not build machine learning or complex minimax unless explicitly requested later.
+Do not build machine learning.
 
 ## Mobile constraints
 
@@ -298,7 +299,7 @@ Landscape phone layout is important.
 
 ## Scope restrictions
 
-During Milestone 1 DO NOT implement:
+Until explicitly requested, DO NOT implement:
 
 * campaign
 * squadron management
@@ -314,7 +315,7 @@ During Milestone 1 DO NOT implement:
 * large aircraft database
 * mission editor
 
-The goal is only to prove that the tactical dogfight is fun.
+The goal is to prove that the tactical dogfight is fun.
 
 ## Engineering style
 

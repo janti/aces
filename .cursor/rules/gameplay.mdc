@@ -1,26 +1,28 @@
 ---
-description: Tactical dogfight rules for maneuvers, combat, and aircraft
+description: Air chess rules for maneuvers, turn order, combat, and aircraft
 alwaysApply: true
 ---
 
 # Gameplay
 
-Players do not pick destination hexes. Aircraft select maneuvers (relative flight paths with intermediate steps). Firing is checked after synchronized movement steps, including mid-maneuver.
+The game is **air chess**: alternating moves on a hex grid, full information, no dice. Full rules: `docs/air-chess.md`.
 
-Loop: inspect → one maneuver per aircraft → AI orders → EXECUTE → simultaneous execution → fire/damage → next planning phase.
+Players do not pick destination hexes. Aircraft select maneuvers (relative flight paths with intermediate steps), shown as tappable ghost planes at their end pose.
 
-Core idea: predict where the enemy will fly and maneuver into a firing position.
+Loop: inspect → choose which of your aircraft flies (one that has not flown this round) → pick its maneuver → FLY → every gun with an enemy in its lane fires and hits → the AI answers with one aircraft → repeat. Sides strictly alternate; each aircraft flies once per round; a side with aircraft left over flies them in a row at the end of the round.
 
-WW1 fighters fire primarily forward. Shot quality: `snapshot` | `good` | `excellent`. No realistic ballistics.
+Core idea: choose who moves, and get into a firing position without leaving yourself in the enemy's guns.
 
-Altitude 0–4. Energy 0–3. Examples: Dive (−1 alt, +1 energy), Climb (+1 alt, −1 energy), Hard Turn (−1 energy). Keep numbers in centralized tuning.
+WW1 fighters fire forward. Gun lane: the nose line out to `gunRange` plus the forward cone out to `gunEdgeRange`, within one altitude level. Hits always land: 1 damage, 2 from behind. No realistic ballistics.
 
-Aircraft minimum fields: `id`, `side`, `typeId`, `hex`, `heading`, `altitude`, `energy`, `ammo`, `damage`, `destroyed`.
+Altitude 0–4. Air chess has no energy, ammo, or component damage; hit points per type live in `DuelState.hits`. Keep numbers in data and centralized tuning.
 
-Characteristics come from data definitions. Never scatter `if (aircraft.typeId === "camel")` through the combat engine.
+Aircraft minimum fields: `id`, `side`, `typeId`, `hex`, `heading`, `altitude`, `energy`, `ammo`, `damage`, `destroyed` (the simultaneous engine still uses the last four).
 
-Damage is component-based (`engine`, `wings`, `controls`, `pilot`), not generic HP. Damage should eventually affect play.
+Characteristics come from data definitions (the type's `duel` profile: maneuvers, hit points, gun lane). Never scatter `if (aircraft.typeId === "camel")` through the engine.
 
-Milestone 1 aircraft only: Sopwith Camel (tighter turning) and Albatros D.V (stable general-purpose). Do not over-optimize historical stats.
+Fighters: Sopwith Camel (turn fighter) and SPAD XIII (fast diver, no level turns) for the allies; Albatros D.V (energy fighter) and Fokker Dr.I (tight turns, short guns, no dive) for the central side. Give each new type a distinct role and check balance with AI-vs-AI simulation. Do not over-optimize historical stats.
 
-AI lives in `game-ai`, uses game-core APIs, and starts as heuristic maneuver scoring. No ML or complex minimax unless requested.
+AI lives in `game-ai` and uses game-core APIs: alpha-beta minimax over (aircraft, maneuver) moves with a node budget. No ML.
+
+The older simultaneous mode (orders for every aircraft, EXECUTE, `resolveTurn`, shot quality, component damage, energy 0–3) stays in game-core for the Milestone 2 mission but is not in the web game. Do not delete it without asking.
