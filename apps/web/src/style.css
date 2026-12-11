@@ -176,6 +176,7 @@ button {
 #undo-order-btn,
 #execute-btn,
 #scenario-picker-actions button,
+#campaign-picker button,
 #scenario-difficulty button {
   pointer-events: auto;
   min-height: 44px;
@@ -368,7 +369,8 @@ body.picking-scenario #debug-panel {
   gap: 10px;
 }
 
-#scenario-picker-actions button {
+#scenario-picker-actions button,
+#campaign-picker button {
   flex: 1 1 180px;
   min-height: 72px;
   padding: 12px 14px;
@@ -751,6 +753,7 @@ body[data-layout="tablet"] #planning-dock {
 
 #picker-help-btn,
 #help-close-btn,
+#campaign-actions button,
 #match-actions button {
   min-height: 44px;
   padding: 8px 18px;
@@ -916,6 +919,186 @@ body[data-layout="tablet"] #planning-dock {
 body.help-open #planning-dock,
 body.help-open #chrome {
   visibility: hidden;
+}
+
+/* ---------------------------------------------------------------- campaign */
+
+#campaign-picker {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 10px;
+}
+
+#campaign-picker button {
+  min-height: 72px;
+  padding: 10px 12px;
+  text-align: left;
+  cursor: pointer;
+}
+
+#campaign-picker button:hover,
+#campaign-picker button:focus-visible {
+  border-color: #f3e6c4;
+  background: #48503f;
+}
+
+#campaign-picker .scenario-detail {
+  font-size: 13px;
+  color: #c4bda8;
+}
+
+#campaign-picker button[hidden] {
+  display: none;
+}
+
+#campaign-continue-btn {
+  border-color: #e8c97a;
+}
+
+#campaign-panel {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: rgb(13 20 24 / 80%);
+}
+
+#campaign-panel[hidden] {
+  display: none;
+}
+
+body.campaign-open #scenario-picker {
+  visibility: hidden;
+}
+
+#campaign-card {
+  width: min(94vw, 680px);
+  max-height: calc(100dvh - 32px);
+  overflow: auto;
+  padding: 18px 20px 16px;
+  border: 1px solid #c4a35a;
+  border-radius: 12px;
+  background: linear-gradient(180deg, rgb(196 163 90 / 10%), rgb(0 0 0 / 0%) 120px), #1b2430;
+  color: #e6e0d0;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 15px;
+  line-height: 1.4;
+  box-shadow: 0 18px 48px rgb(0 0 0 / 45%);
+}
+
+#campaign-kicker {
+  color: #e8c97a;
+  font-size: 13px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+#campaign-title {
+  color: #f3e6c4;
+  font-size: 26px;
+  letter-spacing: 0.06em;
+}
+
+#campaign-brief {
+  margin: 4px 0 6px;
+  color: #c4bda8;
+  font-style: italic;
+}
+
+#campaign-enemy-block[hidden] {
+  display: none;
+}
+
+#campaign-pilots {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 8px;
+}
+
+.pilot-card {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  min-height: 64px;
+  padding: 6px 8px;
+  border: 1px solid rgb(196 163 90 / 45%);
+  border-radius: 8px;
+  background: rgb(255 255 255 / 3%);
+  color: #e6e0d0;
+  font-family: inherit;
+  font-size: 14px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.pilot-card img {
+  width: 46px;
+  height: 46px;
+  flex: 0 0 auto;
+  transform: rotate(-90deg);
+  filter: drop-shadow(0 2px 2px rgb(0 0 0 / 50%));
+}
+
+.pilot-card.selected {
+  border-color: #e8c97a;
+  background: rgb(196 163 90 / 22%);
+  box-shadow: inset 0 0 0 1px #e8c97a;
+}
+
+.pilot-card.lost {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.pilot-card:disabled {
+  cursor: default;
+}
+
+.pilot-name {
+  color: #f3e6c4;
+  font-size: 15px;
+}
+
+.pilot-stats {
+  color: #c4bda8;
+  font-size: 13px;
+}
+
+.pilot-ace {
+  margin-left: 4px;
+  padding: 0 5px;
+  border-radius: 4px;
+  background: #c4a35a;
+  color: #2a2416;
+  font-size: 11px;
+  letter-spacing: 0.08em;
+}
+
+#campaign-record {
+  margin-top: 10px;
+  color: #d5ddd6;
+  font-size: 14px;
+  white-space: pre-line;
+}
+
+#campaign-actions {
+  display: flex;
+  gap: 10px;
+  justify-content: center;
+  margin-top: 14px;
+}
+
+#campaign-actions #campaign-fly-btn {
+  background: #c4a35a;
+  color: #2a2416;
+}
+
+#campaign-actions #campaign-fly-btn:disabled {
+  opacity: 0.5;
+  cursor: default;
 }
 
 /* ---------------------------------------------------------------- match end */

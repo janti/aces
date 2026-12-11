@@ -56,6 +56,10 @@ Open the address Vite prints (usually `http://localhost:5173`).
 | Albatros D.V  | Central | Energy fighter: full throttle and diving turns                  | 3    |
 | Fokker Dr.I   | Central | Triplane dogfighter: tight turns both ways, short guns, no dive | 3    |
 
+### Campaign
+
+**New campaign** in the picker starts five sorties with one squadron of four (three Camels and a SPAD), against the opponent level picked at the start. Before each sortie a briefing shows the enemy flight and lets you choose who flies (two, then three, then all four). Pilots keep their damage between sorties: a pilot who flew gets one hit repaired, a pilot who rested is fully repaired. Each victory goes to the pilot who landed the last hit; five make an ace. A pilot shot down is gone, and a rookie Camel takes the empty seat. Progress is saved in the browser after every sortie (**Continue campaign**), and the last briefing gives the squadron a rating.
+
 ### Camera, sound and controls
 
 The **action camera** frames every living aircraft and follows the moves. Zooming or panning (MENU **+ / −**, pinch, wheel, drag) takes manual control, and **FIT** hands it back. Sound starts when you pick a battle; MENU **SOUND ON/OFF** toggles it. MENU also has **RESTART**, **BATTLES** and **HOW TO PLAY**; **INFO** shows the selected aircraft, both rosters and a log of the last exchange.
@@ -168,7 +172,7 @@ Milestone definition: [`docs/milestone-1.md`](docs/milestone-1.md).
 
 ## Project status
 
-- **Air chess** (1v1, 2v2, 4v4 with four fighter types): the playable game.
+- **Air chess** (1v1, 2v2, 4v4 with four fighter types, clouds, five-sortie campaign): the playable game.
 - **Milestone 1 / 1.5** (simultaneous dogfight engine + presentation): the engine and its tests remain in `game-core`; the presentation is shared with air chess.
 - **Milestone 2 vertical slice** (RFC Camels escorting an R.E.8, September 1917): checkpoints 1–4 done in `game-core` (missions, territory, R.E.8 + rear gunner, photography). Checkpoint 5 (R.E.8 autopilot) is next. Up-to-date table: [`docs/vertical-slice.md`](docs/vertical-slice.md).
 

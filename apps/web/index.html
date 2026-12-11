@@ -109,6 +109,20 @@
             <span class="scenario-detail">Full dogfight</span>
           </button>
         </div>
+        <div class="picker-label">Campaign: five sorties, one squadron</div>
+        <div id="campaign-picker">
+          <button id="campaign-continue-btn" type="button" hidden>
+            <span class="scenario-name">Continue campaign</span>
+            <span class="scenario-detail" id="campaign-continue-detail"></span>
+          </button>
+          <button id="campaign-new-btn" type="button">
+            <span class="scenario-name">New campaign</span>
+            <span class="scenario-detail"
+              >Your pilots keep their damage and victories from sortie to sortie. Lose one and a
+              rookie takes the seat.</span
+            >
+          </button>
+        </div>
         <div id="picker-footer">
           <button id="picker-help-btn" type="button">HOW TO PLAY</button>
         </div>
@@ -156,6 +170,24 @@
         <div class="help-heading">Aircraft</div>
         <div id="help-aircraft"></div>
         <button id="help-close-btn" type="button">GOT IT</button>
+      </div>
+    </div>
+    <div id="campaign-panel" hidden>
+      <div id="campaign-card" role="dialog" aria-modal="true" aria-labelledby="campaign-title">
+        <div id="campaign-kicker"></div>
+        <div id="campaign-title"></div>
+        <div id="campaign-brief"></div>
+        <div id="campaign-enemy-block">
+          <div class="help-heading">Enemy</div>
+          <div id="campaign-enemy" class="scenario-roster"></div>
+        </div>
+        <div class="help-heading" id="campaign-pick-label"></div>
+        <div id="campaign-pilots"></div>
+        <div id="campaign-record"></div>
+        <div id="campaign-actions">
+          <button id="campaign-fly-btn" type="button">TAKE OFF</button>
+          <button id="campaign-leave-btn" type="button">BATTLES</button>
+        </div>
       </div>
     </div>
     <div id="match-banner" hidden>

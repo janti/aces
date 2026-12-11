@@ -109,6 +109,24 @@ import {
   type GhostHint,
 } from "../maneuver-ghosts";
 import { isTacticallyNearby, pickNearestAircraft } from "../pointer-pick";
+import {
+  CAMPAIGN_SORTIES,
+  CAMPAIGN_STORAGE_KEY,
+  campaignFinished,
+  campaignSummary,
+  createCampaign,
+  createSortieDuel,
+  creditVictories,
+  currentSortie,
+  defaultFlyers,
+  isAce,
+  isValidFlight,
+  maxHitsFor,
+  parseCampaign,
+  recordSortie,
+  type CampaignPilot,
+  type CampaignState,
+} from "../campaign";
 import { PRESENTATION, prefersReducedMotion } from "../presentation-tuning";
 import {
   createEmptyBoard,
@@ -133,6 +151,12 @@ const DUEL_LANE_COLORS = { player: 0xf2d27a, enemy: 0xe0533f, reach: 0xf09a3e } 
 
 export class BattleScene extends Scene {
   private scenario: ScenarioKind | undefined;
+  /** Saved campaign, if any; `campaignMode` is true while one of its sorties is on the board. */
+  private campaign: CampaignState | undefined;
+  private campaignMode = false;
+  private campaignFlight: string[] = [];
+  private sortieVictories: Record<string, number> = {};
+  private sortieRecorded = false;
   private aiDifficulty: AiDifficulty = 3;
   private battle: BattleState = createEmptyBoard();
   /** Air chess rules state once a battle is loaded. `battle` mirrors `duel.battle`. */
@@ -262,6 +286,7 @@ export class BattleScene extends Scene {
     this.bindKeyboard();
     this.bindHelp();
     this.bindMatchBanner();
+    this.bindCampaign();
     this.renderScenarioRosters();
     this.refreshDebugPresentation();
 
@@ -744,12 +769,316 @@ export class BattleScene extends Scene {
     }
   }
 
+  /** The duel for the next battle: a campaign sortie or the picked scenario. */
+  private nextDuel(): DuelState | undefined {
+    if (this.campaignMode) {
+      const campaign = this.campaign;
+      if (campaign === undefined || !isValidFlight(campaign, this.campaignFlight)) {
+        return undefined;
+      }
+      return createSortieDuel(campaign, this.campaignFlight, nextBattleSeed());
+    }
+    return this.scenario === undefined
+      ? undefined
+      : createScenarioDuel(this.scenario, nextBattleSeed());
+  }
+
+  private pilotOf(aircraftId: string): CampaignPilot | undefined {
+    return this.campaignMode
+      ? this.campaign?.pilots.find((pilot) => pilot.id === aircraftId)
+      : undefined;
+  }
+
+  private bindCampaign(): void {
+    this.campaign = parseCampaign(localStorage.getItem(CAMPAIGN_STORAGE_KEY));
+    const click = (id: string, action: () => void): void => {
+      const button = document.getElementById(id);
+      if (button instanceof HTMLButtonElement) {
+        button.onclick = (event) => {
+          event.stopPropagation();
+          action();
+        };
+      }
+    };
+    click("campaign-new-btn", () => {
+      this.startNewCampaign();
+    });
+    click("campaign-continue-btn", () => {
+      this.openCampaignPanel();
+    });
+    click("campaign-leave-btn", () => {
+      this.showScenarioPicker();
+    });
+    click("campaign-fly-btn", () => {
+      const campaign = this.campaign;
+      if (campaign === undefined || campaignFinished(campaign)) {
+        this.startNewCampaign();
+      } else {
+        this.startCampaignSortie();
+      }
+    });
+    this.syncCampaignPicker();
+  }
+
+  private startNewCampaign(): void {
+    this.campaign = createCampaign(nextBattleSeed(), this.aiDifficulty);
+    this.saveCampaign();
+    this.openCampaignPanel();
+  }
+
+  private saveCampaign(): void {
+    if (this.campaign !== undefined) {
+      localStorage.setItem(CAMPAIGN_STORAGE_KEY, JSON.stringify(this.campaign));
+    }
+  }
+
+  private syncCampaignPicker(): void {
+    const button = document.getElementById("campaign-continue-btn");
+    const detail = document.getElementById("campaign-continue-detail");
+    const campaign = this.campaign;
+    const resumable = campaign !== undefined && !campaignFinished(campaign);
+    if (button !== null) {
+      button.hidden = !resumable;
+    }
+    if (detail !== null && resumable) {
+      const sortie = currentSortie(campaign);
+      detail.textContent = `Sortie ${String(campaign.nextSortie + 1)} of ${String(CAMPAIGN_SORTIES.length)}: ${sortie?.name ?? ""} · ${AI_DIFFICULTY_LABELS[campaign.difficulty].name} opponents`;
+    }
+  }
+
+  private setCampaignPanelOpen(open: boolean): void {
+    const panel = document.getElementById("campaign-panel");
+    if (panel !== null) {
+      panel.hidden = !open;
+    }
+    document.body.classList.toggle("campaign-open", open);
+  }
+
+  /** Briefing for the next sortie, or the summary once the last one is flown. */
+  private openCampaignPanel(): void {
+    if (this.executing || this.campaign === undefined) {
+      return;
+    }
+    this.campaignMode = false;
+    document.body.classList.add("picking-scenario");
+    document.body.classList.remove("match-victory", "match-defeat", "match-draw");
+    this.syncMatchBanner();
+    this.campaignFlight = defaultFlyers(this.campaign);
+    this.setCampaignPanelOpen(true);
+    this.renderCampaignPanel();
+  }
+
+  private renderCampaignPanel(): void {
+    const campaign = this.campaign;
+    if (campaign === undefined) {
+      return;
+    }
+    const text = (id: string, value: string): void => {
+      const element = document.getElementById(id);
+      if (element !== null) {
+        element.textContent = value;
+      }
+    };
+    const sortie = currentSortie(campaign);
+    const enemyBlock = document.getElementById("campaign-enemy-block");
+    const enemy = document.getElementById("campaign-enemy");
+    const fly = document.getElementById("campaign-fly-btn");
+    const record = campaign.results
+      .map(
+        (result, index) =>
+          `${String(index + 1)}. ${CAMPAIGN_SORTIES[index]?.name ?? ""}: ${result.outcome}, ${String(result.victories)} down, ${String(result.lost)} lost`,
+      )
+      .join("\n");
+    text("campaign-record", record);
+    if (sortie === undefined) {
+      const summary = campaignSummary(campaign);
+      text("campaign-kicker", "Campaign over");
+      text("campaign-title", summary.rating);
+      text(
+        "campaign-brief",
+        `${String(summary.wins)} of ${String(CAMPAIGN_SORTIES.length)} sorties won · ${String(summary.victories)} enemy aircraft down · ${String(summary.lost)} pilots lost${summary.best === undefined ? "" : ` · best: ${summary.best.name}, ${String(summary.best.victories)} victories`}`,
+      );
+      text("campaign-pick-label", "The squadron");
+      if (enemyBlock !== null) {
+        enemyBlock.hidden = true;
+      }
+      if (fly instanceof HTMLButtonElement) {
+        fly.textContent = "NEW CAMPAIGN";
+        fly.disabled = false;
+      }
+      this.renderPilotCards(campaign, false);
+      return;
+    }
+    text(
+      "campaign-kicker",
+      `Sortie ${String(campaign.nextSortie + 1)} of ${String(CAMPAIGN_SORTIES.length)} · ${AI_DIFFICULTY_LABELS[campaign.difficulty].name} opponents`,
+    );
+    text("campaign-title", sortie.name);
+    text("campaign-brief", sortie.brief);
+    if (enemyBlock !== null) {
+      enemyBlock.hidden = false;
+    }
+    if (enemy !== null) {
+      enemy.replaceChildren(this.rosterImages(sortie.central, "central"));
+    }
+    const chosen = this.campaignFlight.length;
+    text(
+      "campaign-pick-label",
+      `Choose ${String(sortie.flyers)} pilots (${String(chosen)} chosen) · resting pilots are fully repaired`,
+    );
+    if (fly instanceof HTMLButtonElement) {
+      fly.textContent = "TAKE OFF";
+      fly.disabled = !isValidFlight(campaign, this.campaignFlight);
+    }
+    this.renderPilotCards(campaign, true);
+  }
+
+  private rosterImages(typeIds: readonly string[], side: "allied" | "central"): HTMLElement {
+    const group = document.createElement("span");
+    group.className = `roster-side ${side}`;
+    for (const typeId of typeIds) {
+      const url = textureUrlForType(typeId);
+      if (url === undefined) {
+        continue;
+      }
+      const image = document.createElement("img");
+      image.src = url;
+      image.alt = getAircraftType(typeId)?.shortName ?? typeId;
+      image.title = getAircraftType(typeId)?.name ?? typeId;
+      group.append(image);
+    }
+    return group;
+  }
+
+  private renderPilotCards(campaign: CampaignState, choosing: boolean): void {
+    const root = document.getElementById("campaign-pilots");
+    if (root === null) {
+      return;
+    }
+    const sortie = currentSortie(campaign);
+    const pilots = [...campaign.pilots].sort((a, b) => Number(a.lost) - Number(b.lost));
+    root.replaceChildren(
+      ...pilots.map((pilot) => {
+        const card = document.createElement("button");
+        card.type = "button";
+        const selected = this.campaignFlight.includes(pilot.id);
+        card.className = `pilot-card${selected && choosing ? " selected" : ""}${pilot.lost ? " lost" : ""}`;
+        card.disabled = !choosing || pilot.lost;
+        card.setAttribute("aria-pressed", String(selected && choosing));
+        const url = textureUrlForType(pilot.typeId);
+        if (url !== undefined) {
+          const image = document.createElement("img");
+          image.src = url;
+          image.alt = "";
+          card.append(image);
+        }
+        const body = document.createElement("span");
+        const name = document.createElement("div");
+        name.className = "pilot-name";
+        name.textContent = pilot.name;
+        if (isAce(pilot)) {
+          const ace = document.createElement("span");
+          ace.className = "pilot-ace";
+          ace.textContent = "ACE";
+          name.append(ace);
+        }
+        const stats = document.createElement("div");
+        stats.className = "pilot-stats";
+        const max = maxHitsFor(pilot.typeId);
+        const type = getAircraftType(pilot.typeId)?.shortName ?? pilot.typeId;
+        stats.textContent = pilot.lost
+          ? `${type} · shot down · ${String(pilot.victories)} victories`
+          : `${type} · ${"♥".repeat(pilot.hits)}${"♡".repeat(Math.max(0, max - pilot.hits))} · ${String(pilot.victories)} victories · ${String(pilot.sorties)} sorties`;
+        body.append(name, stats);
+        card.append(body);
+        if (choosing && !pilot.lost) {
+          card.onclick = (event) => {
+            event.stopPropagation();
+            if (selected) {
+              this.campaignFlight = this.campaignFlight.filter((id) => id !== pilot.id);
+            } else if (sortie !== undefined) {
+              // Full flight: the new pick replaces the earliest one.
+              this.campaignFlight = [...this.campaignFlight, pilot.id].slice(-sortie.flyers);
+            }
+            this.renderCampaignPanel();
+          };
+        }
+        return card;
+      }),
+    );
+  }
+
+  private startCampaignSortie(): void {
+    const campaign = this.campaign;
+    if (this.executing || campaign === undefined || !isValidFlight(campaign, this.campaignFlight)) {
+      return;
+    }
+    this.campaignMode = true;
+    this.aiDifficulty = campaign.difficulty;
+    this.syncDifficultyButtons();
+    this.suppressBoardSelect = true;
+    window.setTimeout(() => {
+      this.suppressBoardSelect = false;
+    }, 300);
+    this.setCampaignPanelOpen(false);
+    document.body.classList.remove("picking-scenario");
+    this.loadBattle();
+    void this.unlockAudio();
+  }
+
+  private recordCampaignSortie(): void {
+    const campaign = this.campaign;
+    const duel = this.duel;
+    if (campaign === undefined || duel === undefined) {
+      return;
+    }
+    const outcome = evaluateBattle(duel.battle, PLAYER_SIDE).outcome;
+    this.campaign = recordSortie(
+      campaign,
+      this.campaignFlight,
+      duel,
+      outcome === "ongoing" ? "draw" : outcome,
+      this.sortieVictories,
+    );
+    this.sortieRecorded = true;
+    this.saveCampaign();
+  }
+
+  /** Banner line after a sortie: who scored and who did not come back. */
+  private sortieReport(): string {
+    const scorers = Object.entries(this.sortieVictories)
+      .map(([id, count]) => {
+        const pilot = this.campaign?.pilots.find((entry) => entry.id === id);
+        return pilot === undefined ? undefined : `${pilot.name} ${String(count)}`;
+      })
+      .filter((entry): entry is string => entry !== undefined);
+    const lost = this.battle.aircraft
+      .filter((aircraft) => aircraft.side === PLAYER_SIDE && aircraft.destroyed)
+      .map((aircraft) => this.campaign?.pilots.find((pilot) => pilot.id === aircraft.id)?.name)
+      .filter((name): name is string => name !== undefined);
+    const parts = [
+      scorers.length > 0 ? `Victories: ${scorers.join(", ")}` : "No victories",
+      lost.length > 0 ? `lost: ${lost.join(", ")}` : "everyone came home",
+    ];
+    const campaign = this.campaign;
+    if (campaign !== undefined && campaignFinished(campaign)) {
+      parts.push("campaign over");
+    } else if (campaign !== undefined) {
+      parts.push(`next: ${currentSortie(campaign)?.name ?? ""}`);
+    }
+    return parts.join(" · ");
+  }
+
   private bindMatchBanner(): void {
     const again = document.getElementById("again-btn");
     if (again instanceof HTMLButtonElement) {
       again.onclick = (event) => {
         event.stopPropagation();
         void this.unlockAudio();
+        if (this.campaignMode) {
+          this.openCampaignPanel();
+          return;
+        }
         this.resetBattle();
       };
     }
@@ -795,6 +1124,9 @@ export class BattleScene extends Scene {
     if (this.executing) {
       return;
     }
+    this.campaignMode = false;
+    this.setCampaignPanelOpen(false);
+    this.syncCampaignPicker();
     document.body.classList.add("picking-scenario");
     document.body.classList.remove(
       "phase-executing",
@@ -852,6 +1184,7 @@ export class BattleScene extends Scene {
       return;
     }
     this.scenario = kind;
+    this.campaignMode = false;
     this.suppressBoardSelect = true;
     // The picker click may never reach the canvas; never let the guard swallow a later real tap.
     window.setTimeout(() => {
@@ -867,7 +1200,11 @@ export class BattleScene extends Scene {
     if (this.executing) {
       return;
     }
-    if (this.scenario === undefined) {
+    if (this.campaignMode && this.sortieRecorded) {
+      this.openCampaignPanel();
+      return;
+    }
+    if (this.scenario === undefined && !this.campaignMode) {
       this.showScenarioPicker();
       return;
     }
@@ -875,7 +1212,8 @@ export class BattleScene extends Scene {
   }
 
   private loadBattle(): void {
-    if (this.scenario === undefined) {
+    const duel = this.nextDuel();
+    if (duel === undefined) {
       this.showScenarioPicker();
       return;
     }
@@ -889,7 +1227,9 @@ export class BattleScene extends Scene {
     }
     this.aircraftViews.clear();
 
-    this.duel = createScenarioDuel(this.scenario, nextBattleSeed());
+    this.duel = duel;
+    this.sortieVictories = {};
+    this.sortieRecorded = false;
     this.battle = this.duel.battle;
     this.syncBoardGeometry();
     this.pendingMove = undefined;
@@ -1558,6 +1898,14 @@ export class BattleScene extends Scene {
     this.motionTrail?.clear();
     this.duel = result.state;
     this.battle = result.state.battle;
+    if (this.campaignMode) {
+      for (const [shooter, count] of Object.entries(creditVictories(result.events))) {
+        this.sortieVictories[shooter] = (this.sortieVictories[shooter] ?? 0) + count;
+      }
+      if (this.matchFinished() && !this.sortieRecorded) {
+        this.recordCampaignSortie();
+      }
+    }
     this.syncAircraftViews();
     this.updateHud();
   }
@@ -2069,7 +2417,9 @@ export class BattleScene extends Scene {
     }
     const lines = this.battle.aircraft.map((aircraft) => {
       const callsign = aircraftCallsign(aircraft, this.battle.aircraft);
-      const name = getAircraftType(aircraft.typeId)?.shortName ?? aircraft.typeId;
+      const typeName = getAircraftType(aircraft.typeId)?.shortName ?? aircraft.typeId;
+      const pilot = this.pilotOf(aircraft.id);
+      const name = pilot === undefined ? typeName : `${pilot.name} (${typeName})`;
       const side = aircraft.side === PLAYER_SIDE ? "" : "enemy ";
       if (aircraft.destroyed) {
         return `${callsign} ${side}${name}  down`;
@@ -2232,7 +2582,13 @@ export class BattleScene extends Scene {
         result.outcome === "victory" ? "Victory" : result.outcome === "defeat" ? "Defeat" : "Draw";
     }
     if (detail !== null) {
-      detail.textContent = `Enemy aircraft out: ${String(downed)} · yours lost: ${String(lost)} · ${String(this.duel?.round ?? 1)} rounds vs ${AI_DIFFICULTY_LABELS[this.aiDifficulty].name}`;
+      detail.textContent = this.campaignMode
+        ? this.sortieReport()
+        : `Enemy aircraft out: ${String(downed)} · yours lost: ${String(lost)} · ${String(this.duel?.round ?? 1)} rounds vs ${AI_DIFFICULTY_LABELS[this.aiDifficulty].name}`;
+    }
+    const again = document.getElementById("again-btn");
+    if (again !== null) {
+      again.textContent = this.campaignMode ? "CONTINUE" : "FLY AGAIN";
     }
   }
 

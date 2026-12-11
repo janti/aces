@@ -34,6 +34,20 @@ In AI-vs-AI simulation (level 3, 12 games per pairing and side order, same seeds
 
 There is no energy, ammo, or component damage in this mode.
 
+## Campaign
+
+`apps/web/src/campaign.ts` (pure, tested; the scene only renders it and saves it to `localStorage` under `aces-campaign-v1`).
+
+- **Squadron.** Four named pilots (`CAMPAIGN_TUNING.startingSquadron`: three Camels and a SPAD). Pilot names are seeded from the campaign seed.
+- **Sorties** (`CAMPAIGN_SORTIES`): Dawn patrol (2 against two Albatroses), Line patrol (2 against Albatros + Dr.I), Jasta at noon (3 against two Albatroses + Dr.I), Triplane trouble (3 against Albatros + two Dr.Is), The big show (4 against three Albatroses + Dr.I). The board grows with the bigger flight (`boardForFlightSize`), and every sortie has clouds.
+- **Choosing the flight.** The briefing suggests the healthiest pilots (`defaultFlyers`); tapping a pilot swaps them in.
+- **Carried damage.** A pilot starts a sortie with the hit points left from the last one (`createSortieDuel`). After a sortie, those who flew repair one hit and those who rested repair fully (`recordSortie`).
+- **Victories** go to the last shooter to hit each aircraft that went down (`creditVictories`). Five victories make an ace (a badge on the briefing).
+- **Losses.** A pilot whose aircraft was shot down is lost; one that left the board comes home. Rookie Camels are enlisted until the next sortie can be flown.
+- **End.** After five sorties the summary rates the squadron by sorties won, with the best pilot named. A lost sortie does not end the campaign.
+
+In an AI-against-AI run (level 3 on both sides, 6 campaigns) the allied squadron won 2 or 3 sorties of 5, scored 9–12 victories and lost 7–11 pilots per campaign; the most successful pilot scored 2–3. Against the same level, a careful player should do better than the AI does against itself.
+
 ## Aircraft
 
 Traits are data on the aircraft type (`AircraftTypeDefinition.duel` in `game-data`), turned into a `DuelProfile` by `getDuelProfile`. The engine never branches on type ids.
@@ -74,6 +88,7 @@ AI-vs-AI simulation with the current types (seeded, level 3; 1v1 totals over 12 
 | New maneuvers   | `FULL_THROTTLE`, `IMMELMANN` in `maneuvers.ts`                                                                                                                                                                 |
 | Aircraft traits | `duel` on `SOPWITH_CAMEL`, `SPAD_XIII`, `ALBATROS_DV`, `FOKKER_DR1`; `getDuelProfile`                                                                                                                          |
 | AI              | `packages/game-ai/src/duel-ai.ts`                                                                                                                                                                              |
+| Campaign        | `apps/web/src/campaign.ts` (`CAMPAIGN_SORTIES`, `createSortieDuel`, `recordSortie`, `creditVictories`, `parseCampaign`)                                                                                        |
 | Scenarios       | `apps/web/src/prototype-battle.ts` (`SCENARIOS`: `1v1`, `2v2`, `4v4`; `createScenarioDuel` adds the clouds)                                                                                                    |
 | Presentation    | `BattleScene` (lanes, reach shade, ghost hints via `maneuver-ghosts.ts`, clouds via `duel-clouds-view.ts`, menus, help, end banner)                                                                            |
 

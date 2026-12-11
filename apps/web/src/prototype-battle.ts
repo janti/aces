@@ -79,13 +79,50 @@ export function createPrototypeBattle(
   seed: number = nextBattleSeed(),
 ): BattleState {
   const scenario = SCENARIOS[kind];
+  const roster = (typeIds: readonly string[]) =>
+    memberIds(typeIds).map((id, index) => ({ id, typeId: typeIds[index] ?? "" }));
+  return createRosterBattle(
+    scenario.columns,
+    scenario.rows,
+    roster(scenario.allied),
+    roster(scenario.central),
+    seed,
+  );
+}
+
+export interface RosterEntry {
+  readonly id: string;
+  readonly typeId: string;
+}
+
+/** Board size for the bigger side: the scenario boards, so fights stay as close. */
+export function boardForFlightSize(size: number): { columns: number; rows: number } {
+  if (size <= 1) {
+    return { columns: SCENARIOS["1v1"].columns, rows: SCENARIOS["1v1"].rows };
+  }
+  if (size === 2) {
+    return { columns: SCENARIOS["2v2"].columns, rows: SCENARIOS["2v2"].rows };
+  }
+  if (size === 3) {
+    return { columns: 20, rows: 14 };
+  }
+  return { columns: SCENARIOS["4v4"].columns, rows: SCENARIOS["4v4"].rows };
+}
+
+/** Spawn two sides from explicit rosters, in flights of up to two (a lead and a wingman). */
+export function createRosterBattle(
+  columns: number,
+  rows: number,
+  allied: readonly RosterEntry[],
+  central: readonly RosterEntry[],
+  seed: number,
+): BattleState {
   const rng = createRng(seed);
-  // Flights of up to two (a lead and a wingman); bigger sides fly several flights.
-  const flights = (side: "allied" | "central", typeIds: readonly string[]) => {
-    const members = memberIds(typeIds).map((id, index): SpawnMember => ({
-      id,
+  const flights = (side: "allied" | "central", roster: readonly RosterEntry[]) => {
+    const members = roster.map((entry): SpawnMember => ({
+      id: entry.id,
       side,
-      typeId: typeIds[index] ?? "",
+      typeId: entry.typeId,
       altitude: 2,
       energy: 2,
       ammo: 10,
@@ -101,13 +138,13 @@ export function createPrototypeBattle(
     return groups;
   };
   return createBattle({
-    columns: scenario.columns,
-    rows: scenario.rows,
+    columns,
+    rows,
     seed,
     aircraft: spawnForces(
-      scenario.columns,
-      scenario.rows,
-      [...flights("allied", scenario.allied), ...flights("central", scenario.central)],
+      columns,
+      rows,
+      [...flights("allied", allied), ...flights("central", central)],
       rng,
     ),
   });
@@ -118,13 +155,17 @@ const CLOUD_SEED_SALT = 0x9e3779b9;
 
 /** A ready-to-play scenario: aircraft from `createPrototypeBattle`, plus seeded clouds. */
 export function createScenarioDuel(kind: ScenarioKind, seed: number = nextBattleSeed()): DuelState {
-  const battle = createPrototypeBattle(kind, seed);
-  const clouds = generateDuelClouds(battle, createRng((seed ^ CLOUD_SEED_SALT) >>> 0));
+  return withClouds(createPrototypeBattle(kind, seed));
+}
+
+/** Duel state for a spawned battle, with seeded clouds from the battle's seed. */
+export function withClouds(battle: BattleState): DuelState {
+  const clouds = generateDuelClouds(battle, createRng((battle.seed ^ CLOUD_SEED_SALT) >>> 0));
   return createDuel(battle, getDuelProfile, clouds);
 }
 
 /** Stable ids per type: "sopwith-camel-1", "sopwith-camel-2", "spad-xiii-1". */
-function memberIds(typeIds: readonly string[]): string[] {
+export function memberIds(typeIds: readonly string[]): string[] {
   const counts = new Map<string, number>();
   return typeIds.map((typeId) => {
     const next = (counts.get(typeId) ?? 0) + 1;
