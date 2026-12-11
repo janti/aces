@@ -1,9 +1,10 @@
 /**
  * Duel mode ("air chess"): alternating, deterministic, full-information rules.
  *
- * - Aircraft move one at a time, one maneuver per activation.
- * - Each round the aircraft in the worse position moves first; the one on a tail
- *   or higher up moves last and sees the most.
+ * - The sides alternate like chess. On its turn a side picks any of its aircraft
+ *   that has not moved yet this round and flies one maneuver with it.
+ * - A round ends when every living aircraft has moved once. If one side runs out
+ *   of unmoved aircraft first, the other side flies its remaining ones in a row.
  * - After every move, every gun that has an enemy in its lane fires and hits.
  *   No dice: the gun lanes drawn on the board are exactly the danger zones.
  * - Aircraft have a few hit points; a shot from behind does extra damage.
@@ -17,6 +18,7 @@ import {
   livingAircraft,
   type AircraftState,
   type BattleState,
+  type Side,
 } from "./battle";
 import { isOnBattleBoard } from "./board";
 import type { BattleEvent } from "./events";
@@ -52,10 +54,10 @@ export interface DuelState {
   /** Remaining hit points per aircraft id. */
   hits: Record<string, number>;
   round: number;
-  /** Activation order for this round (sides alternate). */
-  order: string[];
-  /** Index into `order` of the aircraft to move next. */
-  index: number;
+  /** Side whose turn it is. */
+  toMove: Side;
+  /** Aircraft that have already moved this round. */
+  moved: string[];
 }
 
 export interface DuelMoveOption {
@@ -91,8 +93,13 @@ export function createDuel(battle: BattleState, getProfile: GetDuelProfile): Due
     aircraft.energy = ENERGY_MAX;
     hits[aircraft.id] = getProfile(aircraft.typeId)?.hitPoints ?? 1;
   }
-  const state: DuelState = { battle: copy, hits, round: 1, order: [], index: 0 };
-  state.order = duelActivationOrder(state);
+  const state: DuelState = {
+    battle: copy,
+    hits,
+    round: 1,
+    toMove: "allied",
+    moved: [],
+  };
   normalizeTurn(state);
   return state;
 }
@@ -102,17 +109,28 @@ export function cloneDuelState(state: DuelState): DuelState {
     battle: cloneBattleState(state.battle),
     hits: { ...state.hits },
     round: state.round,
-    order: [...state.order],
-    index: state.index,
+    toMove: state.toMove,
+    moved: [...state.moved],
   };
 }
 
-/** Id of the aircraft that moves next, or undefined when the duel is over. */
-export function activeDuelAircraftId(state: DuelState): string | undefined {
+/** Side whose turn it is, or undefined when the duel is over. */
+export function duelSideToMove(state: DuelState): Side | undefined {
+  return state.battle.phase === "finished" ? undefined : state.toMove;
+}
+
+/** Aircraft the side to move may fly now (living, not yet moved this round), by id. */
+export function duelMovableAircraft(state: DuelState): AircraftState[] {
   if (state.battle.phase === "finished") {
-    return undefined;
+    return [];
   }
-  return state.order[state.index];
+  return unmoved(state, state.toMove);
+}
+
+function unmoved(state: DuelState, side: Side): AircraftState[] {
+  return livingAircraft(state.battle, side)
+    .filter((aircraft) => !state.moved.includes(aircraft.id))
+    .sort((a, b) => a.id.localeCompare(b.id));
 }
 
 /**
@@ -156,33 +174,6 @@ export function duelGunLaneHexes(
     }
   }
   return hexes;
-}
-
-/**
- * Activation order: strict alternation between the sides, like chess. Allied
- * moves first; each side's aircraft take turns in id order. The order never
- * depends on position, so nobody ever gets two moves in a row.
- */
-export function duelActivationOrder(state: DuelState): string[] {
-  const bySide = (side: AircraftState["side"]) =>
-    livingAircraft(state.battle)
-      .filter((aircraft) => aircraft.side === side)
-      .map((aircraft) => aircraft.id)
-      .sort((a, b) => a.localeCompare(b));
-  const allied = bySide("allied");
-  const central = bySide("central");
-  const order: string[] = [];
-  for (let i = 0; i < Math.max(allied.length, central.length); i += 1) {
-    const a = allied[i];
-    const c = central[i];
-    if (a !== undefined) {
-      order.push(a);
-    }
-    if (c !== undefined) {
-      order.push(c);
-    }
-  }
-  return order;
 }
 
 export function duelMoveOptions(
@@ -294,13 +285,106 @@ export function duelShots(
   return shots;
 }
 
+/**
+ * Aircraft of the other side that the side to move could hit with at least one
+ * of its legal moves. Used for "the enemy can answer this" hints.
+ */
+export function duelReplyTargets(state: DuelState, getProfile: GetDuelProfile): Set<string> {
+  const targets = new Set<string>();
+  const side = duelSideToMove(state);
+  if (side === undefined) {
+    return targets;
+  }
+  for (const aircraft of duelMovableAircraft(state)) {
+    for (const option of duelMoveOptions(state, aircraft.id, getProfile)) {
+      const { events } = applyDuelMove(state, aircraft.id, option.maneuverId, getProfile);
+      for (const event of events) {
+        if (event.type === "fire" && getAircraft(state.battle, event.shooterId)?.side === side) {
+          targets.add(event.targetId);
+        }
+      }
+    }
+  }
+  return targets;
+}
+
+/**
+ * How many moves the side to move will make in a row before the other side
+ * moves again: 1 normally, more when the other side has no unmoved aircraft left
+ * this round (it is outnumbered), 0 when the duel is over.
+ */
+export function duelMovesInARow(state: DuelState): number {
+  const side = duelSideToMove(state);
+  if (side === undefined) {
+    return 0;
+  }
+  return unmoved(state, opposite(side)).length > 0 ? 1 : unmoved(state, side).length;
+}
+
+/**
+ * Aircraft of `side` that the other side could hit the next time it gets to
+ * move: one move by any enemy aircraft that may fly then, each checked on its
+ * own from the current picture. That is the enemy's unmoved aircraft, or all of
+ * them when it will only move again in a new round. When the enemy flies several
+ * aircraft in a row, each of them is covered. Works whoever is to move now.
+ */
+export function duelNextReplyTargets(
+  state: DuelState,
+  side: Side,
+  getProfile: GetDuelProfile,
+): Set<string> {
+  if (state.battle.phase === "finished") {
+    return new Set();
+  }
+  const enemy = opposite(side);
+  const fresh = unmoved(state, enemy);
+  const flyers = fresh.length > 0 ? fresh : livingAircraft(state.battle, enemy);
+  const probe: DuelState = {
+    ...cloneDuelState(state),
+    toMove: enemy,
+    moved: state.moved.filter((id) => !flyers.some((aircraft) => aircraft.id === id)),
+  };
+  return new Set(
+    [...duelReplyTargets(probe, getProfile)].filter(
+      (id) => getAircraft(state.battle, id)?.side === side,
+    ),
+  );
+}
+
+/**
+ * Hexes `side` could cover with a gun lane after its next move: the union of the
+ * lanes at every end pose of every aircraft that may fly next (its unmoved ones,
+ * or all of them when a new round is about to start). Ignores altitude.
+ */
+export function duelReachHexes(state: DuelState, side: Side, getProfile: GetDuelProfile): Hex[] {
+  if (state.battle.phase === "finished") {
+    return [];
+  }
+  const fresh = unmoved(state, side);
+  const flyers = fresh.length > 0 ? fresh : livingAircraft(state.battle, side);
+  const seen = new Map<string, Hex>();
+  for (const aircraft of flyers) {
+    const profile = getProfile(aircraft.typeId);
+    if (profile === undefined) {
+      continue;
+    }
+    for (const option of duelMoveOptions(state, aircraft.id, getProfile)) {
+      const pose = { hex: option.result.final.hex, heading: option.result.final.heading };
+      for (const cell of duelGunLaneHexes(pose, profile)) {
+        seen.set(`${String(cell.q)},${String(cell.r)}`, cell);
+      }
+    }
+  }
+  return [...seen.values()];
+}
+
 export function applyDuelMove(
   state: DuelState,
   aircraftId: string,
   maneuverId: string,
   getProfile: GetDuelProfile,
 ): DuelMoveResult {
-  if (activeDuelAircraftId(state) !== aircraftId) {
+  if (!duelMovableAircraft(state).some((aircraft) => aircraft.id === aircraftId)) {
     throw new Error(`It is not ${aircraftId}'s move`);
   }
   const option = duelMoveOptions(state, aircraftId, getProfile).find(
@@ -373,29 +457,42 @@ export function applyDuelMove(
     }
   }
 
-  next.index += 1;
-  normalizeTurn(next);
+  next.moved.push(aircraftId);
+  const moverSide = next.toMove;
+  next.toMove = opposite(next.toMove);
+  normalizeTurn(next, moverSide);
   return { state: next, events };
 }
 
-/** Skip aircraft that are out of the fight; start a new round when the order runs out. */
-function normalizeTurn(state: DuelState): void {
+function opposite(side: Side): Side {
+  return side === "allied" ? "central" : "allied";
+}
+
+/**
+ * Hand the turn to a side that can move: the other side if it has unmoved
+ * aircraft, else the same side again; when nobody can, start a new round.
+ */
+function normalizeTurn(state: DuelState, lastSide?: Side): void {
   if (evaluateBattle(state.battle).outcome !== "ongoing") {
     state.battle.phase = "finished";
     return;
   }
-  for (let guard = 0; guard < 4; guard += 1) {
-    while (state.index < state.order.length) {
-      const id = state.order[state.index];
-      const aircraft = id === undefined ? undefined : getAircraft(state.battle, id);
-      if (aircraft !== undefined && !aircraft.destroyed && !aircraft.disengaged) {
-        return;
-      }
-      state.index += 1;
-    }
-    state.round += 1;
-    state.battle.turn = state.round;
-    state.order = duelActivationOrder(state);
-    state.index = 0;
+  if (unmoved(state, state.toMove).length > 0) {
+    return;
+  }
+  const other = opposite(state.toMove);
+  if (unmoved(state, other).length > 0) {
+    state.toMove = other;
+    return;
+  }
+  // Round over: the side that did not move last starts the next one.
+  state.round += 1;
+  state.battle.turn = state.round;
+  state.moved = [];
+  if (lastSide !== undefined) {
+    state.toMove = opposite(lastSide);
+  }
+  if (livingAircraft(state.battle, state.toMove).length === 0) {
+    state.toMove = opposite(state.toMove);
   }
 }

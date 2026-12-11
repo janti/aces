@@ -2,16 +2,17 @@
  * Duel ("air chess") opponent: a small minimax search over alternating moves.
  *
  * Everything in a duel is visible and deterministic, so the AI can simply look a
- * few moves ahead like a chess engine. Difficulty sets the search depth and how
+ * few moves ahead like a chess engine. A move is a choice of aircraft and
+ * maneuver. Difficulty sets the search depth and how
  * far below the best move it may wander (seeded, never Math.random()).
  */
 import {
-  activeDuelAircraftId,
   applyDuelMove,
   classifyTargetAspect,
+  duelMovableAircraft,
   duelMoveOptions,
+  duelSideToMove,
   evaluateBattle,
-  getAircraft,
   getNeighbor,
   hexDistance,
   isInDuelGunLane,
@@ -62,13 +63,46 @@ export function duelAiSettings(level: AiDifficulty): DuelAiSettings {
 }
 
 export interface DuelAiChoice {
+  aircraftId: string;
   maneuverId: string;
   score: number;
 }
 
 /**
- * Pick a maneuver for the aircraft whose move it is. Returns undefined when the
- * duel is over or that aircraft has no legal move.
+ * Upper bound on leaf positions per decision (branching^depth). With several
+ * aircraft per side every ply offers aircraft × maneuvers, so deep searches are
+ * cut back to stay responsive; 1v1 keeps its full depth.
+ */
+export const DUEL_AI_NODE_BUDGET = 25_000;
+
+interface DuelAiMove {
+  aircraftId: string;
+  maneuverId: string;
+}
+
+/** Every legal (aircraft, maneuver) pair for the side to move. */
+export function duelLegalMoves(state: DuelState, getProfile: GetDuelProfile): DuelAiMove[] {
+  const moves: DuelAiMove[] = [];
+  for (const aircraft of duelMovableAircraft(state)) {
+    for (const option of duelMoveOptions(state, aircraft.id, getProfile)) {
+      moves.push({ aircraftId: aircraft.id, maneuverId: option.maneuverId });
+    }
+  }
+  return moves;
+}
+
+/** Search depth after the node budget: never deeper than asked, never below 1. */
+export function effectiveDuelDepth(requested: number, branching: number): number {
+  let depth = Math.max(1, requested);
+  while (depth > 1 && Math.pow(Math.max(2, branching), depth) > DUEL_AI_NODE_BUDGET) {
+    depth -= 1;
+  }
+  return depth;
+}
+
+/**
+ * Pick which aircraft to fly and with which maneuver for the side to move.
+ * Returns undefined when the duel is over or no legal move exists.
  */
 export function chooseDuelMove(
   state: DuelState,
@@ -76,46 +110,97 @@ export function chooseDuelMove(
   settings: DuelAiSettings,
   rng?: SeededRng,
 ): DuelAiChoice | undefined {
-  const moverId = activeDuelAircraftId(state);
-  const mover = moverId === undefined ? undefined : getAircraft(state.battle, moverId);
-  if (moverId === undefined || mover === undefined) {
+  const side = duelSideToMove(state);
+  if (side === undefined) {
     return undefined;
   }
-  const side = mover.side;
-  const scored = duelMoveOptions(state, moverId, getProfile).map((option) => {
-    const next = applyDuelMove(state, moverId, option.maneuverId, getProfile).state;
-    return {
-      maneuverId: option.maneuverId,
-      score: search(next, side, getProfile, Math.max(0, settings.depth - 1)),
-    };
+  const moves = duelLegalMoves(state, getProfile);
+  if (moves.length === 0) {
+    return undefined;
+  }
+  const depth = effectiveDuelDepth(settings.depth, moves.length);
+  const children = orderedChildren(state, moves, side, getProfile, true);
+  // Moves that cannot come within `tolerance` of the best so far are never picked,
+  // so they only need a bound (alpha-beta), not an exact score.
+  let runningBest = -Infinity;
+  const scored = children.map((child) => {
+    const floor = runningBest - settings.tolerance - 1;
+    const score = search(child.state, side, getProfile, depth - 1, floor, Infinity);
+    runningBest = Math.max(runningBest, score);
+    return { aircraftId: child.aircraftId, maneuverId: child.maneuverId, score };
   });
-  if (scored.length === 0) {
-    return undefined;
-  }
   const best = Math.max(...scored.map((entry) => entry.score));
   const pool = scored.filter((entry) => entry.score >= best - settings.tolerance);
   const pick = rng === undefined || pool.length === 1 ? 0 : rng.nextInt(pool.length);
   return pool[pick] ?? scored[0];
 }
 
-function search(state: DuelState, side: Side, getProfile: GetDuelProfile, depth: number): number {
-  const moverId = activeDuelAircraftId(state);
-  if (depth <= 0 || moverId === undefined) {
+/** Minimax with alpha-beta pruning; `side` is the maximizing player. */
+function search(
+  state: DuelState,
+  side: Side,
+  getProfile: GetDuelProfile,
+  depth: number,
+  alpha: number,
+  beta: number,
+): number {
+  const mover = duelSideToMove(state);
+  if (depth <= 0 || mover === undefined) {
     return evaluateDuel(state, side, getProfile);
   }
-  const mover = getAircraft(state.battle, moverId);
-  const options = duelMoveOptions(state, moverId, getProfile);
-  if (mover === undefined || options.length === 0) {
+  const moves = duelLegalMoves(state, getProfile);
+  if (moves.length === 0) {
     return evaluateDuel(state, side, getProfile);
   }
-  const maximizing = mover.side === side;
+  const maximizing = mover === side;
+  // Ordering by a quick static look pays off only when there is a subtree to prune.
+  const children =
+    depth >= 2
+      ? orderedChildren(state, moves, side, getProfile, maximizing)
+      : moves.map((move) => ({
+          ...move,
+          state: applyDuelMove(state, move.aircraftId, move.maneuverId, getProfile).state,
+        }));
   let best = maximizing ? -Infinity : Infinity;
-  for (const option of options) {
-    const next = applyDuelMove(state, moverId, option.maneuverId, getProfile).state;
-    const score = search(next, side, getProfile, depth - 1);
-    best = maximizing ? Math.max(best, score) : Math.min(best, score);
+  for (const child of children) {
+    const score = search(child.state, side, getProfile, depth - 1, alpha, beta);
+    if (maximizing) {
+      best = Math.max(best, score);
+      alpha = Math.max(alpha, best);
+    } else {
+      best = Math.min(best, score);
+      beta = Math.min(beta, best);
+    }
+    if (beta <= alpha) {
+      break;
+    }
   }
   return best;
+}
+
+interface DuelChild extends DuelAiMove {
+  state: DuelState;
+}
+
+/** Apply every move and sort the results best-first for the player choosing. */
+function orderedChildren(
+  state: DuelState,
+  moves: readonly DuelAiMove[],
+  side: Side,
+  getProfile: GetDuelProfile,
+  maximizing: boolean,
+): DuelChild[] {
+  return moves
+    .map((move) => {
+      const next = applyDuelMove(state, move.aircraftId, move.maneuverId, getProfile).state;
+      return { ...move, state: next, quick: evaluateDuel(next, side, getProfile) };
+    })
+    .sort((a, b) => (maximizing ? b.quick - a.quick : a.quick - b.quick))
+    .map((entry) => ({
+      aircraftId: entry.aircraftId,
+      maneuverId: entry.maneuverId,
+      state: entry.state,
+    }));
 }
 
 /** Static evaluation from `side`'s point of view. */

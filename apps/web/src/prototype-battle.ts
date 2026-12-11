@@ -11,11 +11,18 @@ import { BOARD_COLUMNS, BOARD_ROWS } from "./config";
 
 export type DebugBattleKind = "altitude" | "combat";
 
-export const SCENARIO_KINDS = ["1v1", "2v2", "duel"] as const;
+export const SCENARIO_KINDS = ["1v1", "2v2", "duel", "duel3"] as const;
 
 /** Duel ("air chess") board: smaller, so the two aircraft meet within a few moves. */
 export const DUEL_BOARD = { columns: 16, rows: 12 } as const;
+/** 3v3 air chess: room for two flights of three without crowding. */
+export const DUEL3_BOARD = { columns: 20, rows: 14 } as const;
 export type ScenarioKind = (typeof SCENARIO_KINDS)[number];
+
+/** Air chess scenarios use the alternating duel rules instead of simultaneous turns. */
+export function isDuelScenario(kind: ScenarioKind | undefined): boolean {
+  return kind === "duel" || kind === "duel3";
+}
 
 let battleSerial = 0;
 
@@ -34,14 +41,19 @@ export function createEmptyBoard(): BattleState {
   });
 }
 
-export function createPrototypeBattle(kind: ScenarioKind, seed: number = nextBattleSeed()): BattleState {
+export function createPrototypeBattle(
+  kind: ScenarioKind,
+  seed: number = nextBattleSeed(),
+): BattleState {
   const rng = createRng(seed);
-  if (kind === "duel") {
+  if (kind === "duel" || kind === "duel3") {
+    const board = kind === "duel" ? DUEL_BOARD : DUEL3_BOARD;
+    const forces = kind === "duel" ? oneVOneForces() : threeVThreeForces();
     return createBattle({
-      columns: DUEL_BOARD.columns,
-      rows: DUEL_BOARD.rows,
+      columns: board.columns,
+      rows: board.rows,
       seed,
-      aircraft: spawnForces(DUEL_BOARD.columns, DUEL_BOARD.rows, oneVOneForces(), rng),
+      aircraft: spawnForces(board.columns, board.rows, forces, rng),
     });
   }
   const aircraft =
@@ -82,6 +94,19 @@ function twoVTwoForces() {
   ];
 }
 
+function threeVThreeForces() {
+  return [
+    {
+      layout: "pair" as const,
+      members: [camel("camel-1"), camel("camel-2"), camel("camel-3")],
+    },
+    {
+      layout: "pair" as const,
+      members: [albatros("albatros-1"), albatros("albatros-2"), albatros("albatros-3")],
+    },
+  ];
+}
+
 function camel(id: string) {
   return {
     id,
@@ -112,7 +137,8 @@ export function createAltitudeDemoBattle(seed = 1): BattleState {
     seed,
     aircraft: [0, 1, 2, 3, 4].map((altitude) =>
       createAircraft({
-        id: altitude % 2 === 0 ? `camel-alt-${String(altitude)}` : `albatros-alt-${String(altitude)}`,
+        id:
+          altitude % 2 === 0 ? `camel-alt-${String(altitude)}` : `albatros-alt-${String(altitude)}`,
         side: altitude % 2 === 0 ? "allied" : "central",
         typeId: altitude % 2 === 0 ? SOPWITH_CAMEL.id : ALBATROS_DV.id,
         hex: oddQOffsetToAxial(8 + altitude * 2, 11),

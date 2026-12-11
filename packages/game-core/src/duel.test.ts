@@ -1,10 +1,14 @@
 import { describe, expect, it } from "vitest";
 import { createBattle, getAircraft, type AircraftDraft } from "./battle";
 import {
-  activeDuelAircraftId,
   applyDuelMove,
   createDuel,
-  duelActivationOrder,
+  duelMovableAircraft,
+  duelMovesInARow,
+  duelNextReplyTargets,
+  duelReachHexes,
+  duelReplyTargets,
+  duelSideToMove,
   duelGunLaneHexes,
   duelMoveOptions,
   isInDuelGunLane,
@@ -64,6 +68,10 @@ function plane(
   };
 }
 
+function movable(state: ReturnType<typeof duel>): string[] {
+  return duelMovableAircraft(state).map((aircraft) => aircraft.id);
+}
+
 function duel(...aircraft: AircraftDraft[]) {
   return createDuel(createBattle({ columns: 12, rows: 12, seed: 7, aircraft }), getProfile);
 }
@@ -76,10 +84,10 @@ describe("duel setup", () => {
     expect(state.round).toBe(1);
   });
 
-  it("alternates strictly, allied first, every round", () => {
+  it("starts with the allied side to move", () => {
     const state = duel(plane("c", "allied", 6, 6, 0), plane("a", "central", 6, 0, 3));
-    expect(state.order).toEqual(["c", "a"]);
-    expect(duelActivationOrder({ ...state, round: 2 })).toEqual(["c", "a"]);
+    expect(duelSideToMove(state)).toBe("allied");
+    expect(movable(state)).toEqual(["c"]);
   });
 
   it("ignores position: sitting on a tail or above does not change the order", () => {
@@ -88,18 +96,47 @@ describe("duel setup", () => {
       plane("c", "allied", 6, 4, 0, { altitude: 2 }),
       plane("a", "central", 6, 6, 0, { altitude: 3 }),
     );
-    expect(state.order).toEqual(["c", "a"]);
-    expect(activeDuelAircraftId(state)).toBe("c");
+    expect(duelSideToMove(state)).toBe("allied");
+    expect(movable(state)).toEqual(["c"]);
   });
 
-  it("interleaves the sides when there are several aircraft", () => {
-    const state = duel(
-      plane("c2", "allied", 2, 6, 0),
-      plane("c1", "allied", 4, 6, 0),
-      plane("a1", "central", 6, 0, 3),
-      plane("a2", "central", 8, 0, 3),
+  it("lets the side to move pick any unmoved aircraft, alternating sides", () => {
+    let state = duel(
+      plane("c1", "allied", 2, 8, 0),
+      plane("c2", "allied", 5, 8, 0),
+      plane("a1", "central", 2, 0, 3),
+      plane("a2", "central", 9, 0, 3),
     );
-    expect(state.order).toEqual(["c1", "a1", "c2", "a2"]);
+    expect(movable(state)).toEqual(["c1", "c2"]);
+    // Allies choose to fly c2 first.
+    state = applyDuelMove(state, "c2", "straight", getProfile).state;
+    expect(duelSideToMove(state)).toBe("central");
+    expect(movable(state)).toEqual(["a1", "a2"]);
+    state = applyDuelMove(state, "a2", "straight", getProfile).state;
+    expect(movable(state)).toEqual(["c1"]);
+    expect(() => applyDuelMove(state, "c2", "straight", getProfile)).toThrow();
+    state = applyDuelMove(state, "c1", "straight", getProfile).state;
+    state = applyDuelMove(state, "a1", "straight", getProfile).state;
+    // Round over: everyone moved, the allies (who did not move last) start again.
+    expect(state.round).toBe(2);
+    expect(duelSideToMove(state)).toBe("allied");
+    expect(movable(state)).toEqual(["c1", "c2"]);
+  });
+
+  it("lets the larger side fly its remaining aircraft in a row", () => {
+    let state = duel(
+      plane("c1", "allied", 2, 8, 0),
+      plane("c2", "allied", 5, 8, 0),
+      plane("a1", "central", 9, 0, 3),
+    );
+    state = applyDuelMove(state, "c1", "straight", getProfile).state;
+    state = applyDuelMove(state, "a1", "straight", getProfile).state;
+    expect(duelSideToMove(state)).toBe("allied");
+    expect(movable(state)).toEqual(["c2"]);
+    state = applyDuelMove(state, "c2", "straight", getProfile).state;
+    // New round: central moved before c2's extra move, so the turn alternates to central.
+    expect(state.round).toBe(2);
+    expect(duelSideToMove(state)).toBe("central");
   });
 });
 
@@ -172,17 +209,18 @@ describe("duel moves and fire", () => {
     expect(events).toContainEqual(expect.objectContaining({ type: "destroyed", aircraftId: "a" }));
     expect(getAircraft(state.battle, "a")?.destroyed).toBe(true);
     expect(state.battle.phase).toBe("finished");
-    expect(activeDuelAircraftId(state)).toBeUndefined();
+    expect(duelSideToMove(state)).toBeUndefined();
+    expect(duelMovableAircraft(state)).toEqual([]);
   });
 
   it("hands the move to the next aircraft and keeps alternating into the next round", () => {
     const state = duel(plane("c", "allied", 2, 8, 0), plane("a", "central", 9, 0, 3));
     const first = applyDuelMove(state, "c", "straight", getProfile).state;
-    expect(activeDuelAircraftId(first)).toBe("a");
+    expect(movable(first)).toEqual(["a"]);
     const second = applyDuelMove(first, "a", "straight", getProfile).state;
     expect(second.round).toBe(2);
     expect(second.battle.turn).toBe(2);
-    expect(activeDuelAircraftId(second)).toBe("c");
+    expect(movable(second)).toEqual(["c"]);
   });
 
   it("rejects moves out of turn and illegal maneuvers", () => {
@@ -231,5 +269,71 @@ describe("duel moves and fire", () => {
     const b = applyDuelMove(state, "c", "gentle-left", getProfile);
     expect(JSON.stringify(state)).toBe(snapshot);
     expect(a).toEqual(b);
+  });
+});
+
+describe("duel reply hints", () => {
+  it("names the aircraft the side to move could hit, and only those", () => {
+    // Albatros 3 hexes ahead of the Camel's nose; a second Camel far away.
+    const state = duel(
+      plane("c1", "allied", 6, 4, 0),
+      plane("c2", "allied", 1, 11, 0),
+      plane("a", "central", 6, 0, 3),
+    );
+    const afterCamel = applyDuelMove(state, "c2", "straight", getProfile).state;
+    expect(duelSideToMove(afterCamel)).toBe("central");
+    const targets = duelReplyTargets(afterCamel, getProfile);
+    expect(targets.has("c1")).toBe(true);
+    expect(targets.has("c2")).toBe(false);
+  });
+
+  it("reaches every lane hex the next mover could cover, and nothing behind it", () => {
+    const state = duel(plane("c", "allied", 6, 10, 0), plane("a", "central", 6, 2, 3));
+    const reach = duelReachHexes(state, "central", getProfile);
+    const keys = new Set(reach.map((cell) => `${String(cell.q)},${String(cell.r)}`));
+    // Straight down the nose after one or more hexes forward.
+    expect(keys.has("6,5")).toBe(true);
+    // Never its own tail.
+    expect(keys.has("6,1")).toBe(false);
+    expect(reach.length).toBeGreaterThan(9);
+  });
+});
+
+describe("moves in a row", () => {
+  it("is one move per turn while both sides have unmoved aircraft", () => {
+    const state = duel(plane("c", "allied", 6, 6, 0), plane("a", "central", 6, 0, 3));
+    expect(duelMovesInARow(state)).toBe(1);
+  });
+
+  it("counts the outnumbering side's remaining moves once the other side has flown", () => {
+    let state = duel(
+      plane("c", "allied", 2, 10, 0),
+      plane("a1", "central", 2, 0, 3),
+      plane("a2", "central", 6, 0, 3),
+      plane("a3", "central", 10, 0, 3),
+    );
+    state = applyDuelMove(state, "c", "straight", getProfile).state;
+    // The lone Camel has flown: the three Albatroses fly back to back.
+    expect(duelSideToMove(state)).toBe("central");
+    expect(duelMovesInARow(state)).toBe(3);
+    state = applyDuelMove(state, "a1", "straight", getProfile).state;
+    expect(duelSideToMove(state)).toBe("central");
+    expect(duelMovesInARow(state)).toBe(2);
+  });
+
+  it("warns about the enemy's next turn even when the player moves again first", () => {
+    // Two Camels vs one Albatros that has already flown this round.
+    let state = duel(
+      plane("c1", "allied", 1, 11, 0),
+      plane("c2", "allied", 6, 5, 0),
+      plane("a", "central", 6, 0, 3),
+    );
+    state = applyDuelMove(state, "c1", "straight", getProfile).state;
+    state = applyDuelMove(state, "a", "straight", getProfile).state;
+    expect(duelSideToMove(state)).toBe("allied");
+    expect(duelMovesInARow(state)).toBe(1);
+    // c2 is now within the Albatros's reach for its next move (in the new round).
+    expect(duelNextReplyTargets(state, "allied", getProfile).has("c2")).toBe(true);
+    expect(duelNextReplyTargets(state, "allied", getProfile).has("c1")).toBe(false);
   });
 });

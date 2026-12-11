@@ -1,7 +1,19 @@
-import { axialToOddQOffset, frontLineRows, hexDistance, isOnBattleBoard, livingAircraft, spawnColumnMargin, SPAWN_TUNING } from "@aces/game-core";
+import {
+  axialToOddQOffset,
+  frontLineRows,
+  hexDistance,
+  isOnBattleBoard,
+  livingAircraft,
+  spawnColumnMargin,
+  SPAWN_TUNING,
+} from "@aces/game-core";
 import { SOPWITH_CAMEL } from "@aces/game-data";
 import { describe, expect, it } from "vitest";
-import { createAltitudeDemoBattle, createPrototypeBattle } from "./prototype-battle";
+import {
+  createAltitudeDemoBattle,
+  createPrototypeBattle,
+  isDuelScenario,
+} from "./prototype-battle";
 
 describe("createPrototypeBattle", () => {
   it("builds a 1v1 Camel vs Albatros", () => {
@@ -10,9 +22,9 @@ describe("createPrototypeBattle", () => {
     expect(livingAircraft(state, "central")).toHaveLength(1);
     expect(state.aircraft.map((aircraft) => aircraft.id)).toEqual(["camel-1", "albatros-1"]);
     expect(state.aircraft.every((aircraft) => aircraft.ammo === SOPWITH_CAMEL.maxAmmo)).toBe(true);
-    expect(state.aircraft.every((aircraft) => isInset(aircraft.hex, state.columns, state.rows))).toBe(
-      true,
-    );
+    expect(
+      state.aircraft.every((aircraft) => isInset(aircraft.hex, state.columns, state.rows)),
+    ).toBe(true);
     expect(state.seed).toBe(1);
     expectFrontFacing(state);
     expectSameStartingAltitude(state);
@@ -29,9 +41,9 @@ describe("createPrototypeBattle", () => {
     expect(
       state.aircraft.every((aircraft) => isOnBattleBoard(aircraft.hex, state.columns, state.rows)),
     ).toBe(true);
-    expect(state.aircraft.every((aircraft) => isInset(aircraft.hex, state.columns, state.rows))).toBe(
-      true,
-    );
+    expect(
+      state.aircraft.every((aircraft) => isInset(aircraft.hex, state.columns, state.rows)),
+    ).toBe(true);
     expectFrontFacing(state);
     expectSameStartingAltitude(state);
   });
@@ -80,15 +92,13 @@ function expectPair(aircraft: ReturnType<typeof livingAircraft>): void {
   expect(first.heading).toBe(second.heading);
 }
 
-function isInset(
-  hexPos: { q: number; r: number },
-  columns: number,
-  rows: number,
-): boolean {
+function isInset(hexPos: { q: number; r: number }, columns: number, rows: number): boolean {
   const { col, row } = axialToOddQOffset(hexPos);
   const colMargin = spawnColumnMargin(columns);
   const rowMargin = SPAWN_TUNING.edgeMargin;
-  return col >= colMargin && col < columns - colMargin && row >= rowMargin && row < rows - rowMargin;
+  return (
+    col >= colMargin && col < columns - colMargin && row >= rowMargin && row < rows - rowMargin
+  );
 }
 
 describe("duel layout", () => {
@@ -98,5 +108,18 @@ describe("duel layout", () => {
     expect(state.rows).toBe(12);
     expect(state.aircraft.map((aircraft) => aircraft.side).sort()).toEqual(["allied", "central"]);
     expect(createPrototypeBattle("duel", 4)).toEqual(state);
+  });
+
+  it("builds a 3v3 on the larger air chess board", () => {
+    for (const seed of [1, 2, 3, 4, 5, 6, 7, 8]) {
+      const state = createPrototypeBattle("duel3", seed);
+      expect(state.columns).toBe(20);
+      expect(state.rows).toBe(14);
+      const sides = state.aircraft.map((aircraft) => aircraft.side);
+      expect(sides.filter((side) => side === "allied")).toHaveLength(3);
+      expect(sides.filter((side) => side === "central")).toHaveLength(3);
+    }
+    expect(isDuelScenario("duel3")).toBe(true);
+    expect(isDuelScenario("2v2")).toBe(false);
   });
 });

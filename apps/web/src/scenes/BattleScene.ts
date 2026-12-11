@@ -11,7 +11,11 @@ import {
   type AiDifficulty,
 } from "@aces/game-ai";
 import {
-  activeDuelAircraftId,
+  duelMovableAircraft,
+  duelMovesInARow,
+  duelNextReplyTargets,
+  duelReachHexes,
+  duelSideToMove,
   aircraftAt,
   applyDuelMove,
   calculateManeuverPath,
@@ -135,6 +139,7 @@ import {
   createCombatFeelDemoBattle,
   createEmptyBoard,
   createPrototypeBattle,
+  isDuelScenario,
   nextBattleSeed,
   type DebugBattleKind,
   type ScenarioKind,
@@ -149,7 +154,7 @@ const TERRAIN_FAR_COLOR = 0x4b5232;
 
 /** Pause before each AI move in a duel, so the player can follow whose turn it is. */
 const DUEL_AI_THINK_MS = 250;
-const DUEL_LANE_COLORS = { player: 0xf2d27a, enemy: 0xe0533f } as const;
+const DUEL_LANE_COLORS = { player: 0xf2d27a, enemy: 0xe0533f, reach: 0xf09a3e } as const;
 
 export class BattleScene extends Scene {
   private scenario: ScenarioKind | undefined;
@@ -340,6 +345,13 @@ export class BattleScene extends Scene {
       duelBtn.onclick = (event) => {
         event.stopPropagation();
         this.startScenario("duel");
+      };
+    }
+    const duel3Btn = document.getElementById("scenario-duel3-btn");
+    if (duel3Btn instanceof HTMLButtonElement) {
+      duel3Btn.onclick = (event) => {
+        event.stopPropagation();
+        this.startScenario("duel3");
       };
     }
 
@@ -769,6 +781,9 @@ export class BattleScene extends Scene {
     document
       .getElementById("scenario-duel-btn")
       ?.classList.toggle("selected", this.scenario === "duel");
+    document
+      .getElementById("scenario-duel3-btn")
+      ?.classList.toggle("selected", this.scenario === "duel3");
     this.syncDifficultyButtons();
   }
 
@@ -862,7 +877,7 @@ export class BattleScene extends Scene {
           ? createCombatFeelDemoBattle(nextBattleSeed())
           : createPrototypeBattle(this.scenario, nextBattleSeed());
     this.duel =
-      this.scenario === "duel" && this.debugBattle === undefined
+      isDuelScenario(this.scenario) && this.debugBattle === undefined
         ? createDuel(this.battle, getDuelProfile)
         : undefined;
     if (this.duel !== undefined) {
@@ -891,7 +906,16 @@ export class BattleScene extends Scene {
   }
 
   private selectPlayerAircraft(): void {
+    const movable = this.duelPlayerMovableIds();
+    const keep =
+      this.duel !== undefined &&
+      this.selectedAircraftId !== undefined &&
+      movable.has(this.selectedAircraftId)
+        ? getAircraft(this.battle, this.selectedAircraftId)
+        : undefined;
     const player =
+      keep ??
+      livingAircraft(this.battle, PLAYER_SIDE).find((aircraft) => movable.has(aircraft.id)) ??
       livingAircraft(this.battle, PLAYER_SIDE)[0] ??
       this.battle.aircraft.find((aircraft) => aircraft.side === PLAYER_SIDE);
     this.selectedAircraftId = player?.id;
@@ -967,7 +991,7 @@ export class BattleScene extends Scene {
       aircraft.side === PLAYER_SIDE &&
       !aircraft.destroyed &&
       !aircraft.disengaged &&
-      (this.duel === undefined || activeDuelAircraftId(this.duel) === aircraft.id) &&
+      (this.duel === undefined || this.duelPlayerMovableIds().has(aircraft.id)) &&
       !isOrderComplete(orderFor(this.playerOrders, aircraft.id), this.maneuversPerTurnFor(aircraft))
     );
   }
@@ -1209,6 +1233,7 @@ export class BattleScene extends Scene {
 
   /** Duel: every gun lane is always visible, so the danger zones read like a chess board. */
   private drawDuelLanes(): void {
+    this.drawDuelEnemyReach();
     for (const aircraft of livingAircraft(this.battle)) {
       const profile = getDuelProfile(aircraft.typeId);
       if (profile === undefined) {
@@ -1226,6 +1251,29 @@ export class BattleScene extends Scene {
           occupant.side !== aircraft.side &&
           Math.abs(occupant.altitude - aircraft.altitude) <= 1;
         this.drawHex(this.firingArcLayer, cell, color, color, target ? 2 : 1, target ? 0.3 : 0.12);
+      }
+    }
+  }
+
+  /**
+   * On the player's turn, shade every hex the enemy could put a gun lane on with
+   * its reply: the "don't end your move here" area. Current lanes stay brighter.
+   */
+  private drawDuelEnemyReach(): void {
+    if (this.duel === undefined || this.duelPlayerMovableIds().size === 0) {
+      return;
+    }
+    const enemySide = PLAYER_SIDE === "allied" ? "central" : "allied";
+    for (const cell of duelReachHexes(this.duel, enemySide, getDuelProfile)) {
+      if (isOnBattleBoard(cell, this.battle.columns, this.battle.rows)) {
+        this.drawHex(
+          this.firingArcLayer,
+          cell,
+          DUEL_LANE_COLORS.reach,
+          DUEL_LANE_COLORS.reach,
+          0,
+          0.09,
+        );
       }
     }
   }
@@ -1251,7 +1299,11 @@ export class BattleScene extends Scene {
         this.debugFlags.energy;
       const order = orderFor(this.playerOrders, aircraft.id);
       const slots = this.maneuversPerTurnFor(aircraft);
-      const complete = isOrderComplete(order, slots);
+      const movedThisRound =
+        this.duel !== undefined &&
+        aircraft.side === PLAYER_SIDE &&
+        this.duel.moved.includes(aircraft.id);
+      const complete = isOrderComplete(order, slots) || movedThisRound;
       const lastId = order?.maneuverIds[order.maneuverIds.length - 1];
       paintAircraftView(view, aircraft, aircraftCallsign(aircraft, this.battle.aircraft), {
         selected: aircraft.id === this.selectedAircraftId && !this.executing,
@@ -1469,12 +1521,17 @@ export class BattleScene extends Scene {
     }
     const nextIds = [...existing, id];
     this.playerOrders = [
-      ...this.playerOrders.filter((item) => item.aircraftId !== aircraft.id),
+      // Air chess flies one aircraft per move: picking for another Camel replaces the pick.
+      ...this.playerOrders.filter(
+        (item) => this.duel === undefined && item.aircraftId !== aircraft.id,
+      ),
       { aircraftId: aircraft.id, maneuverIds: nextIds },
     ];
     this.audio.play("ui");
     // Keep the ring open at the end of the queued path so the next slot is one tap away.
-    if (nextIds.length >= slots) {
+    if (this.duel !== undefined) {
+      this.maneuverPickerOpen = false;
+    } else if (nextIds.length >= slots) {
       this.selectNextUnordered(aircraft.id);
     } else {
       this.maneuverPickerOpen = true;
@@ -1741,12 +1798,11 @@ export class BattleScene extends Scene {
     if (duel === undefined || this.executing || this.matchFinished()) {
       return;
     }
-    const activeId = activeDuelAircraftId(duel);
-    const maneuverId =
-      activeId === undefined ? undefined : orderFor(this.playerOrders, activeId)?.maneuverIds[0];
-    if (activeId === undefined || maneuverId === undefined) {
+    const pending = this.pendingDuelOrder();
+    if (pending === undefined) {
       return;
     }
+    const { aircraftId: activeId, maneuverId } = pending;
     await this.beginDuelPlayback();
     await this.playDuelMove(activeId, maneuverId);
     await this.playDuelAiMoves();
@@ -1768,26 +1824,50 @@ export class BattleScene extends Scene {
     if (this.duel === undefined) {
       return false;
     }
-    const id = activeDuelAircraftId(this.duel);
-    const aircraft = id === undefined ? undefined : getAircraft(this.duel.battle, id);
-    return aircraft !== undefined && aircraft.side !== PLAYER_SIDE;
+    const side = duelSideToMove(this.duel);
+    return side !== undefined && side !== PLAYER_SIDE;
   }
 
+  /** Player aircraft that may fly the next move (empty while the AI is to move). */
+  private duelPlayerMovableIds(): Set<string> {
+    if (this.duel === undefined || duelSideToMove(this.duel) !== PLAYER_SIDE) {
+      return new Set();
+    }
+    return new Set(duelMovableAircraft(this.duel).map((aircraft) => aircraft.id));
+  }
+
+  /** The player's picked move, if it belongs to an aircraft allowed to move now. */
+  private pendingDuelOrder(): { aircraftId: string; maneuverId: string } | undefined {
+    const movable = this.duelPlayerMovableIds();
+    for (const order of this.playerOrders) {
+      const maneuverId = order.maneuverIds[0];
+      if (movable.has(order.aircraftId) && maneuverId !== undefined) {
+        return { aircraftId: order.aircraftId, maneuverId };
+      }
+    }
+    return undefined;
+  }
+
+  /** Moves the AI makes in a row in the current playback (more than 1 when it outnumbers the player). */
+  private duelAiBurst = 0;
+
   private async playDuelAiMoves(): Promise<void> {
+    this.duelAiBurst =
+      this.duel !== undefined && this.duelAiToMove() ? duelMovesInARow(this.duel) : 0;
+    this.updateHud();
     while (this.duel !== undefined && this.duelAiToMove()) {
       const duel = this.duel;
-      const id = activeDuelAircraftId(duel);
       const choice = chooseDuelMove(
         duel,
         getDuelProfile,
         duelAiSettings(this.aiDifficulty),
-        createRng(duel.battle.seed + duel.round * 101 + duel.index),
+        createRng(duel.battle.seed + duel.round * 101 + duel.moved.length),
       );
-      if (id === undefined || choice === undefined) {
+      if (choice === undefined) {
         return;
       }
       await this.wait(prefersReducedMotion() ? 0 : DUEL_AI_THINK_MS);
-      await this.playDuelMove(id, choice.maneuverId);
+      await this.playDuelMove(choice.aircraftId, choice.maneuverId);
     }
   }
 
@@ -1797,7 +1877,7 @@ export class BattleScene extends Scene {
       return;
     }
     const result = applyDuelMove(duel, aircraftId, maneuverId, getDuelProfile);
-    this.combatEffects?.setSeed(duel.battle.seed + duel.round * 7 + duel.index);
+    this.combatEffects?.setSeed(duel.battle.seed + duel.round * 7 + duel.moved.length);
     await this.playMoveEvents(result.events);
     this.motionTrail?.clear();
     this.duel = result.state;
@@ -1836,18 +1916,36 @@ export class BattleScene extends Scene {
     this.updateHud();
   }
 
-  /** Duel ghost hint: does this move shoot, end in an enemy lane, or both? */
+  /**
+   * Duel ghost hint: does this move shoot, end in an enemy lane, or both? And if
+   * it is safe right now, can the enemy fire on this aircraft with its reply?
+   */
   private duelHintFor(aircraftId: string, maneuverId: string): GhostHint | undefined {
     if (this.duel === undefined) {
       return undefined;
     }
     try {
-      const { events } = applyDuelMove(this.duel, aircraftId, maneuverId, getDuelProfile);
+      const { state, events } = applyDuelMove(this.duel, aircraftId, maneuverId, getDuelProfile);
       const shoots = events.some(
         (event) => event.type === "fire" && event.shooterId === aircraftId,
       );
       const shotAt = events.some((event) => event.type === "fire" && event.targetId === aircraftId);
-      return shoots && shotAt ? "trade" : shoots ? "shoot" : shotAt ? "danger" : undefined;
+      if (shotAt) {
+        return shoots ? "trade" : "danger";
+      }
+      const mover = getAircraft(state.battle, aircraftId);
+      // The enemy's next turn, whenever it comes: right after this move, or after
+      // the player's remaining Camels when the enemy has already flown everything.
+      // Covers every enemy aircraft that may fly then, so a run of enemy moves is included.
+      const threatened =
+        mover !== undefined &&
+        !mover.destroyed &&
+        !mover.disengaged &&
+        duelNextReplyTargets(state, PLAYER_SIDE, getDuelProfile).has(aircraftId);
+      if (shoots) {
+        return threatened ? "shoot-threat" : "shoot";
+      }
+      return threatened ? "threat" : undefined;
     } catch {
       return undefined;
     }
@@ -1855,13 +1953,7 @@ export class BattleScene extends Scene {
 
   private ordersReady(): boolean {
     if (this.duel !== undefined) {
-      const id = activeDuelAircraftId(this.duel);
-      const aircraft = id === undefined ? undefined : getAircraft(this.battle, id);
-      return (
-        aircraft !== undefined &&
-        aircraft.side === PLAYER_SIDE &&
-        orderManeuverCount(orderFor(this.playerOrders, aircraft.id)) === 1
-      );
+      return this.pendingDuelOrder() !== undefined;
     }
     return hasCompleteOrders(this.battle, PLAYER_SIDE, this.playerOrders, getAircraftCapabilities);
   }
@@ -2420,7 +2512,7 @@ export class BattleScene extends Scene {
       } else if (preview === undefined && this.duel !== undefined) {
         this.maneuverPreviewEl.textContent =
           aircraft.side === PLAYER_SIDE
-            ? `Round ${String(this.duel.round)}: tap a ghost plane, then EXECUTE. Green ✛ = you fire, red ! = you are fired on. Every gun in its lane hits.`
+            ? `Round ${String(this.duel.round)}: ${this.duelPlayerMovableIds().size > 1 ? "tap any Camel that has not flown yet, then " : ""}tap a ghost plane, then EXECUTE. Green ✛ = you fire, red ! = you are fired on, amber ⚠ = the enemy can fire on you with its reply (orange shade = where its guns can reach next).`
             : "";
       } else if (preview === undefined) {
         this.maneuverPreviewEl.textContent =
@@ -2508,18 +2600,33 @@ export class BattleScene extends Scene {
       this.dockOrderEl.textContent = "Match over — RESTART";
       return;
     }
-    const activeId = activeDuelAircraftId(duel);
-    const active = activeId === undefined ? undefined : getAircraft(this.battle, activeId);
-    if (active === undefined || active.side !== PLAYER_SIDE) {
-      const name = active === undefined ? "Enemy" : aircraftCallsign(active, this.battle.aircraft);
-      this.dockOrderEl.textContent = `${name} is moving…`;
+    const movable = this.duelPlayerMovableIds();
+    if (movable.size === 0) {
+      this.dockOrderEl.textContent =
+        this.duelAiBurst > 1
+          ? `Enemy flies ${String(this.duelAiBurst)} aircraft in a row: all your Camels have flown this round`
+          : "Enemy is moving…";
       return;
     }
-    const queued = orderFor(this.playerOrders, active.id)?.maneuverIds[0];
+    const pending = this.pendingDuelOrder();
+    if (pending !== undefined) {
+      const flyer = getAircraft(this.battle, pending.aircraftId);
+      const who = flyer === undefined ? "" : `${aircraftCallsign(flyer, this.battle.aircraft)}: `;
+      this.dockOrderEl.textContent = `${who}${getManeuver(pending.maneuverId)?.name ?? pending.maneuverId} · EXECUTE to fly it`;
+      return;
+    }
+    const round = `Your move · round ${String(duel.round)}`;
+    if (aircraft.side === PLAYER_SIDE && duel.moved.includes(aircraft.id)) {
+      this.dockOrderEl.textContent = `${round} · ${callsign} has flown this round, tap another Camel`;
+      return;
+    }
+    const inARow = duelMovesInARow(duel);
     this.dockOrderEl.textContent =
-      queued === undefined
-        ? `Your move · round ${String(duel.round)} · tap a ghost`
-        : `Your move: ${getManeuver(queued)?.name ?? queued} · EXECUTE to fly it`;
+      inARow > 1
+        ? `${round} · the enemy has flown everything: fly your ${String(inARow)} Camels in a row`
+        : movable.size > 1
+          ? `${round} · ${String(movable.size)} Camels ready: pick one, then a ghost`
+          : `${round} · tap a ghost`;
   }
 
   /** Show every legal next maneuver as a tappable ghost at its end pose. */
@@ -2550,7 +2657,10 @@ export class BattleScene extends Scene {
     const zoom = this.cameras.main.zoom;
     // The pose is part of the key: two turns can offer the same list at the same zoom.
     const pose = `${String(aircraft.hex.q)},${String(aircraft.hex.r)},${String(aircraft.heading)},${String(aircraft.altitude)}`;
-    const key = `${aircraft.id}|${pose}|${queued.join(",")}|${options
+    // Duel hints depend on where the enemies are, so their moves invalidate the ghosts too.
+    const duelStamp =
+      this.duel === undefined ? "" : `${String(this.duel.round)}.${String(this.duel.moved.length)}`;
+    const key = `${aircraft.id}|${pose}|${duelStamp}|${queued.join(",")}|${options
       .map((option) => option.definition.id)
       .join(",")}|${String(Math.round(zoom * 16))}`;
     if (key === this.lastGhostKey) {

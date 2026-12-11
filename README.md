@@ -16,7 +16,7 @@ You never pick a destination hex. You pick a **maneuver** (straight, bank, hard 
 
 ![Air chess: every gun lane is drawn, ghost rings show who would fire](docs/images/air-chess.jpg)
 
-A second mode in the battle picker: **alternating moves, no dice, everything visible.** One aircraft moves at a time and the sides strictly alternate, like chess: you move, the enemy replies. Every gun lane is drawn on the board, and after each move every gun with an enemy in its lane fires and hits (double damage from behind). Ghost planes are ringed green if the move lets you fire and red if it puts you in the enemy's guns. Rules: [`docs/air-chess.md`](docs/air-chess.md).
+A second mode in the battle picker: **alternating moves, no dice, everything visible.** One aircraft moves at a time and the sides strictly alternate, like chess: you move, the enemy replies. In **Air chess 3v3** you choose which of your three Camels flies each move, and each one flies once per round. Every gun lane is drawn on the board, and after each move every gun with an enemy in its lane fires and hits (double damage from behind). Ghost planes are ringed green if the move lets you fire and red if it puts you in the enemy's guns. Rules: [`docs/air-chess.md`](docs/air-chess.md).
 
 > **Status:** Milestone 1 / 1.5 (1v1 and 2v2 skirmish with full presentation) is playable. Milestone 2, a September 1917 reconnaissance escort mission, is in progress. See [Project status](#project-status).
 

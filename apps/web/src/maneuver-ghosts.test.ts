@@ -1,6 +1,12 @@
 import { calculateManeuverPath, createAircraft, getManeuver, hex } from "@aces/game-core";
 import { describe, expect, it } from "vitest";
-import { ghostTapRadius, layoutGhostChoices, pickGhostChoice } from "./maneuver-ghosts";
+import {
+  GHOST_TUNING,
+  ghostHintStyle,
+  ghostTapRadius,
+  layoutGhostChoices,
+  pickGhostChoice,
+} from "./maneuver-ghosts";
 
 const aircraft = createAircraft({
   id: "camel-1",
@@ -73,5 +79,19 @@ describe("ghost hints", () => {
     ]);
     expect(choices.find((choice) => choice.id === "straight")?.hint).toBe("shoot");
     expect(choices.find((choice) => choice.id === "gentle-left")).not.toHaveProperty("hint");
+  });
+});
+
+describe("ghost hint style", () => {
+  it("gives the reply threat its own amber ring and warning label", () => {
+    const threat = ghostHintStyle("threat");
+    expect(threat.label).toBe("⚠");
+    expect(threat.rings).toEqual([{ color: GHOST_TUNING.threatColor, half: false }]);
+    const shootThreat = ghostHintStyle("shoot-threat");
+    expect(shootThreat.rings.map((ring) => ring.color)).toEqual([
+      GHOST_TUNING.shootColor,
+      GHOST_TUNING.threatColor,
+    ]);
+    expect(ghostHintStyle("danger").label).toBe("!");
   });
 });

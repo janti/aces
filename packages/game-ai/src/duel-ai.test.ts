@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import {
-  activeDuelAircraftId,
   applyDuelMove,
   createBattle,
   createDuel,
@@ -10,7 +9,14 @@ import {
   type AircraftDraft,
 } from "@aces/game-core";
 import { ALBATROS_DV, SOPWITH_CAMEL, getDuelProfile } from "@aces/game-data";
-import { chooseDuelMove, duelAiSettings, evaluateDuel } from "./duel-ai";
+import {
+  DUEL_AI_NODE_BUDGET,
+  chooseDuelMove,
+  duelAiSettings,
+  duelLegalMoves,
+  effectiveDuelDepth,
+  evaluateDuel,
+} from "./duel-ai";
 
 function duel(aircraft: AircraftDraft[]) {
   return createDuel(createBattle({ columns: 16, rows: 12, seed: 3, aircraft }), getDuelProfile);
@@ -37,11 +43,9 @@ describe("duel AI", () => {
   it("takes a free tail shot when one is on offer", () => {
     // The Albatros sits on the Camel's tail, so the Camel moves first and cannot shake it.
     const start = duel([camel(8, 1, 0), albatros(8, 5, 0)]);
-    expect(activeDuelAircraftId(start)).toBe("camel-1");
     const state = applyDuelMove(start, "camel-1", "straight", getDuelProfile).state;
-    expect(activeDuelAircraftId(state)).toBe("albatros-1");
     const choice = chooseDuelMove(state, getDuelProfile, duelAiSettings(3));
-    expect(choice).toBeDefined();
+    expect(choice?.aircraftId).toBe("albatros-1");
     const { events } = applyDuelMove(state, "albatros-1", choice?.maneuverId ?? "", getDuelProfile);
     expect(events).toContainEqual(
       expect.objectContaining({ type: "fire", shooterId: "albatros-1" }),
@@ -67,16 +71,47 @@ describe("duel AI", () => {
     let state = duel([camel(4, 8, 0), albatros(11, -2, 3)]);
     const rng = createRng(5);
     for (let ply = 0; ply < 200 && state.battle.phase !== "finished"; ply += 1) {
-      const id = activeDuelAircraftId(state);
       const choice = chooseDuelMove(state, getDuelProfile, duelAiSettings(2), rng);
-      expect(id).toBeDefined();
       expect(choice).toBeDefined();
-      state = applyDuelMove(state, id ?? "", choice?.maneuverId ?? "", getDuelProfile).state;
+      state = applyDuelMove(
+        state,
+        choice?.aircraftId ?? "",
+        choice?.maneuverId ?? "",
+        getDuelProfile,
+      ).state;
     }
     expect(state.battle.phase).toBe("finished");
     const survivors = ["camel-1", "albatros-1"].filter(
       (id) => getAircraft(state.battle, id)?.destroyed === false,
     );
     expect(survivors.length).toBeLessThanOrEqual(1);
+  });
+
+  it("chooses which aircraft to fly: the one that can take a shot", () => {
+    // Camel 1 is far away; Camel 2 has the Albatros two hexes straight ahead.
+    const state = duel([
+      { ...camel(2, 8, 0), id: "camel-1" },
+      { ...camel(10, 6, 0), id: "camel-2" },
+      albatros(10, 3, 0),
+    ]);
+    const moves = duelLegalMoves(state, getDuelProfile);
+    expect(new Set(moves.map((move) => move.aircraftId))).toEqual(new Set(["camel-1", "camel-2"]));
+    const choice = chooseDuelMove(state, getDuelProfile, duelAiSettings(3));
+    expect(choice?.aircraftId).toBe("camel-2");
+    const { events } = applyDuelMove(
+      state,
+      choice?.aircraftId ?? "",
+      choice?.maneuverId ?? "",
+      getDuelProfile,
+    );
+    expect(events).toContainEqual(expect.objectContaining({ type: "fire", shooterId: "camel-2" }));
+  });
+
+  it("cuts search depth back when many aircraft multiply the options", () => {
+    expect(effectiveDuelDepth(4, 9)).toBe(4);
+    expect(effectiveDuelDepth(4, 27)).toBe(3);
+    expect(effectiveDuelDepth(4, 60)).toBe(2);
+    expect(effectiveDuelDepth(1, 500)).toBe(1);
+    expect(Math.pow(27, effectiveDuelDepth(5, 27))).toBeLessThanOrEqual(DUEL_AI_NODE_BUDGET);
   });
 });

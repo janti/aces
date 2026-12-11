@@ -25,11 +25,64 @@ export const GHOST_TUNING = {
   /** Duel hints: this move fires on an enemy / ends inside an enemy gun lane. */
   shootColor: 0x9fe07a,
   dangerColor: 0xe0533f,
+  /** The enemy can fire on this aircraft with its reply. */
+  threatColor: 0xf09a3e,
   depth: 6.5,
 } as const;
 
-/** What a move would lead to, when the rules can tell in advance (duel mode). */
-export type GhostHint = "shoot" | "danger" | "trade";
+/**
+ * What a move would lead to, when the rules can tell in advance (duel mode):
+ * shoot = you fire; danger = you are fired on; trade = both;
+ * threat = safe now, but the enemy can fire on you with its reply;
+ * shoot-threat = you fire, and the enemy can answer.
+ */
+export type GhostHint = "shoot" | "danger" | "trade" | "threat" | "shoot-threat";
+
+/** Ring colours and label for a ghost hint. Pure, so it is unit-tested. */
+export function ghostHintStyle(hint: GhostHint): {
+  rings: readonly { color: number; half: boolean }[];
+  label: string;
+  labelColor: string;
+} {
+  switch (hint) {
+    case "shoot":
+      return {
+        rings: [{ color: GHOST_TUNING.shootColor, half: false }],
+        label: "✛",
+        labelColor: "#c8f5a8",
+      };
+    case "danger":
+      return {
+        rings: [{ color: GHOST_TUNING.dangerColor, half: false }],
+        label: "!",
+        labelColor: "#ffb3a6",
+      };
+    case "trade":
+      return {
+        rings: [
+          { color: GHOST_TUNING.shootColor, half: false },
+          { color: GHOST_TUNING.dangerColor, half: true },
+        ],
+        label: "⇄",
+        labelColor: "#ffb3a6",
+      };
+    case "threat":
+      return {
+        rings: [{ color: GHOST_TUNING.threatColor, half: false }],
+        label: "⚠",
+        labelColor: "#ffd29a",
+      };
+    case "shoot-threat":
+      return {
+        rings: [
+          { color: GHOST_TUNING.shootColor, half: false },
+          { color: GHOST_TUNING.threatColor, half: true },
+        ],
+        label: "✛",
+        labelColor: "#ffd29a",
+      };
+  }
+}
 
 export interface GhostChoiceInput {
   id: string;
@@ -222,16 +275,11 @@ export class GhostChoiceView {
       return;
     }
     const g = this.graphics;
-    const shoots = choice.hint === "shoot" || choice.hint === "trade";
-    const endangered = choice.hint === "danger" || choice.hint === "trade";
-    if (shoots) {
-      g.lineStyle(3, GHOST_TUNING.shootColor, 0.95);
-      g.strokeCircle(choice.x, choice.y, radius + 3);
-    }
-    if (endangered) {
-      g.lineStyle(3, GHOST_TUNING.dangerColor, 0.95);
-      if (shoots) {
-        // Trade: half green, half red.
+    const style = ghostHintStyle(choice.hint);
+    for (const ring of style.rings) {
+      g.lineStyle(3, ring.color, 0.95);
+      if (ring.half) {
+        // Second colour over the lower half: a split ring.
         g.beginPath();
         g.arc(choice.x, choice.y, radius + 3, 0, Math.PI, false);
         g.strokePath();
@@ -240,10 +288,10 @@ export class GhostChoiceView {
       }
     }
     const label = this.scene.add
-      .text(choice.x - radius * 0.62, choice.y - radius * 0.62, shoots ? (endangered ? "⇄" : "✛") : "!", {
+      .text(choice.x - radius * 0.62, choice.y - radius * 0.62, style.label, {
         fontFamily: "Georgia, Times New Roman, serif",
         fontSize: "20px",
-        color: shoots && !endangered ? "#c8f5a8" : "#ffb3a6",
+        color: style.labelColor,
         stroke: "#1b1208",
         strokeThickness: 3,
       })

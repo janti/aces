@@ -253,11 +253,15 @@ export type {
 
 export {
   DUEL_TUNING,
-  activeDuelAircraftId,
   applyDuelMove,
   cloneDuelState,
   createDuel,
-  duelActivationOrder,
+  duelMovableAircraft,
+  duelMovesInARow,
+  duelNextReplyTargets,
+  duelReachHexes,
+  duelReplyTargets,
+  duelSideToMove,
   duelGunLaneHexes,
   duelMoveOptions,
   duelShots,
