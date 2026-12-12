@@ -1362,7 +1362,8 @@ body[data-menu-page="battles"] #title-shade {
   gap: 14px;
 }
 
-#title-sound-btn {
+#title-sound-btn,
+#title-quit-btn {
   min-height: 32px;
   padding: 4px 12px;
   border: 1px solid rgb(232 196 122 / 55%);
@@ -1899,4 +1900,12 @@ body.picking-scenario #coach {
   #coach.coach-new {
     animation: none;
   }
+}
+
+/* ================================================================ desktop app */
+
+/* QUIT exists only in the desktop app (apps/desktop); the browser keeps it hidden. */
+#title-quit-btn[hidden],
+#quit-btn[hidden] {
+  display: none;
 }

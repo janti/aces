@@ -55,6 +55,7 @@ import { AIRCRAFT_TEXTURE_MANIFEST, textureUrlForType } from "../aircraft-visual
 import { interpolateSpriteScale, spriteScaleForAltitude } from "../altitude-presentation";
 import { AudioManager, panForWorldX } from "../audio";
 import { CloudShadows } from "../cloud-shadows";
+import { desktopBridge } from "../desktop";
 import { TitleMusic } from "../title-music";
 import { coachNote, TRAINING_AI_LEVEL, TRAINING_SEED, type TrainingFacts } from "../training";
 import { DUEL_CLOUD_STYLE, drawDuelClouds } from "../duel-clouds-view";
@@ -301,6 +302,7 @@ export class BattleScene extends Scene {
     this.bindMatchBanner();
     this.bindCampaign();
     this.bindMenuPages();
+    this.bindQuitButtons();
     this.renderScenarioRosters();
     this.refreshDebugPresentation();
 
@@ -862,6 +864,37 @@ export class BattleScene extends Scene {
       }
     });
     this.syncCampaignPicker();
+  }
+
+  /** Desktop app only: QUIT on the title screen, and in the battle MENU after a confirmation. */
+  private bindQuitButtons(): void {
+    const desktop = desktopBridge();
+    for (const id of ["title-quit-btn", "quit-btn"]) {
+      const button = document.getElementById(id);
+      if (!(button instanceof HTMLButtonElement)) {
+        continue;
+      }
+      button.hidden = desktop === undefined;
+      if (desktop === undefined) {
+        continue;
+      }
+      button.onclick = (event) => {
+        event.stopPropagation();
+        const inBattle = !document.body.classList.contains("picking-scenario");
+        const unfinished = inBattle && this.duel !== undefined && !this.matchFinished();
+        if (
+          unfinished &&
+          !window.confirm(
+            this.campaignMode
+              ? "Quit the game? This sortie will be lost; the campaign is saved up to the last sortie."
+              : "Quit the game? This battle will be lost.",
+          )
+        ) {
+          return;
+        }
+        desktop.quit();
+      };
+    }
   }
 
   private bindMenuPages(): void {

@@ -1,0 +1,53 @@
+{
+  "name": "@aces/desktop",
+  "productName": "Aces Over the Front",
+  "version": "0.0.1",
+  "description": "Aces Over the Front as a desktop app (Electron shell around the web build)",
+  "private": true,
+  "type": "module",
+  "main": "main.js",
+  "author": "Aces Over the Front",
+  "scripts": {
+    "start": "pnpm --filter @aces/web build && electron .",
+    "dist": "pnpm --filter @aces/web build && electron-builder --win",
+    "dist:dir": "pnpm --filter @aces/web build && electron-builder --win --dir"
+  },
+  "build": {
+    "appId": "com.acesoverthefront.game",
+    "productName": "Aces Over the Front",
+    "directories": {
+      "output": "release",
+      "buildResources": "build"
+    },
+    "files": [
+      "main.js",
+      "preload.cjs",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "../web/dist",
+        "to": "game"
+      }
+    ],
+    "win": {
+      "target": [
+        "nsis",
+        "portable"
+      ],
+      "icon": "build/icon.png"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "shortcutName": "Aces Over the Front"
+    },
+    "portable": {
+      "artifactName": "${productName}-${version}-portable.${ext}"
+    }
+  },
+  "devDependencies": {
+    "electron": "45.7.0",
+    "electron-builder": "26.18.0"
+  }
+}

@@ -10,12 +10,13 @@ Full rules: `docs/PROJECT_RULES.md`. Air chess rules: `docs/air-chess.md`.
 
 TypeScript (strict), Phaser, Vite, pnpm, Vitest, ESLint, Prettier.
 
-Browser-first. Capacitor/Tauri later, not yet.
+Browser-first. The desktop app (`apps/desktop`) is an **Electron** shell around the web build; it adds no game logic. Capacitor (mobile) later, not yet.
 
 ## Layout
 
 ```
 apps/web/
+apps/desktop/
 packages/game-core/
 packages/game-data/
 packages/game-ai/

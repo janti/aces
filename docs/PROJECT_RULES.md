@@ -28,24 +28,21 @@ Full mode rules: `docs/air-chess.md`.
 
 Use:
 
-* TypeScript
-* Phaser
-* Vite
-* pnpm
-* Vitest
-* ESLint
-* Prettier
+- TypeScript
+- Phaser
+- Vite
+- pnpm
+- Vitest
+- ESLint
+- Prettier
 
 Use strict TypeScript.
 
 Development is browser-first.
 
-The architecture must allow the same game to later be packaged with:
+The desktop app is **Electron** (`apps/desktop`): a thin shell that serves the web build (`apps/web/dist`) from a private `app://game` origin, with no menu bar, F11 fullscreen, and a preload bridge (`window.acesDesktop`) that only exposes quitting. Game logic, rendering and saves stay in the web app; the shell must not grow game features. Desktop-only UI (QUIT) is shown only when the bridge exists, so the browser build is unchanged.
 
-* Capacitor for iOS/Android
-* Tauri for Windows/macOS/Linux
-
-Do NOT implement Capacitor or Tauri yet.
+The architecture must also allow the same game to later be packaged with Capacitor for iOS/Android. Do NOT implement Capacitor yet.
 
 ## Repository architecture
 
@@ -70,23 +67,23 @@ docs/
 
 game-core contains pure TypeScript game rules:
 
-* hex logic
-* aircraft state
-* maneuvers
-* battle state
-* orders
-* turn order and move resolution
-* firing
-* damage
-* deterministic RNG
+- hex logic
+- aircraft state
+- maneuvers
+- battle state
+- orders
+- turn order and move resolution
+- firing
+- damage
+- deterministic RNG
 
 Phaser is only responsible for:
 
-* rendering
-* animation
-* input
-* visual effects
-* presentation
+- rendering
+- animation
+- input
+- visual effects
+- presentation
 
 Never store Phaser objects, sprites, scenes, screen coordinates, input state or animation state inside game-core.
 
@@ -133,16 +130,16 @@ Screen-coordinate conversion belongs to the presentation layer, not game-core.
 
 Aircraft have at minimum:
 
-* id
-* side
-* typeId
-* hex
-* heading
-* altitude
-* energy
-* ammo
-* damage
-* destroyed
+- id
+- side
+- typeId
+- hex
+- heading
+- altitude
+- energy
+- ammo
+- damage
+- destroyed
 
 In air chess, hit points live in the duel state (`DuelState.hits`); energy, ammo and component damage are not used.
 
@@ -202,15 +199,14 @@ Move resolution belongs entirely to game-core.
 Conceptually:
 
 ```ts
-applyDuelMove(state, aircraftId, maneuverId, getProfile)
+applyDuelMove(state, aircraftId, maneuverId, getProfile);
 ```
 
 returns:
 
 ```ts
 {
-  state,
-  events
+  (state, events);
 }
 ```
 
@@ -224,13 +220,13 @@ The earlier mode, where player and AI orders are chosen first and resolved toget
 
 Use serializable events such as:
 
-* move
-* fire
-* hit
-* damage
-* destroyed
-* turn-started
-* turn-ended
+- move
+- fire
+- hit
+- damage
+- destroyed
+- turn-started
+- turn-ended
 
 Events contain game information, never Phaser-specific information.
 
@@ -252,10 +248,10 @@ Air chess uses a few hit points per aircraft (3 for every current type), set per
 
 The simultaneous engine uses component damage:
 
-* engine
-* wings
-* controls
-* pilot
+- engine
+- wings
+- controls
+- pilot
 
 Damage should eventually influence gameplay.
 
@@ -263,10 +259,10 @@ Damage should eventually influence gameplay.
 
 Current fighters, each with a distinct role:
 
-* Sopwith Camel (allied): turn fighter
-* SPAD XIII (allied): fast diver, no level turns
-* Albatros D.V (central): energy fighter, full throttle and diving turns
-* Fokker Dr.I (central): tight turns both ways, short guns, no dive
+- Sopwith Camel (allied): turn fighter
+- SPAD XIII (allied): fast diver, no level turns
+- Albatros D.V (central): energy fighter, full throttle and diving turns
+- Fokker Dr.I (central): tight turns both ways, short guns, no dive
 
 The R.E.8 two-seater exists for the Milestone 2 mission and has no duel profile.
 
@@ -288,10 +284,10 @@ Every essential interaction must work with touch.
 
 Do not rely on:
 
-* hover
-* right click
-* keyboard
-* tiny controls
+- hover
+- right click
+- keyboard
+- tiny controls
 
 Desktop keyboard shortcuts may be optional.
 
@@ -301,19 +297,19 @@ Landscape phone layout is important.
 
 Until explicitly requested, DO NOT implement:
 
-* campaign
-* squadron management
-* pilot progression
-* historical calendar
-* multiplayer
-* accounts
-* backend
-* cloud saves
-* monetization
-* final graphics
-* advanced aerodynamics
-* large aircraft database
-* mission editor
+- campaign
+- squadron management
+- pilot progression
+- historical calendar
+- multiplayer
+- accounts
+- backend
+- cloud saves
+- monetization
+- final graphics
+- advanced aerodynamics
+- large aircraft database
+- mission editor
 
 The goal is to prove that the tactical dogfight is fun.
 
@@ -321,21 +317,21 @@ The goal is to prove that the tactical dogfight is fun.
 
 Prefer:
 
-* small pure functions
-* explicit types
-* readonly data where practical
-* composition
-* centralized tuning values
-* automated tests for game rules
+- small pure functions
+- explicit types
+- readonly data where practical
+- composition
+- centralized tuning values
+- automated tests for game rules
 
 Avoid:
 
-* giant manager classes
-* global mutable state
-* unnecessary frameworks
-* premature ECS
-* premature optimization
-* speculative abstractions
+- giant manager classes
+- global mutable state
+- unnecessary frameworks
+- premature ECS
+- premature optimization
+- speculative abstractions
 
 Do not refactor working code unless there is a concrete reason.
 

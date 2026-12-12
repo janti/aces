@@ -2,5 +2,7 @@ packages:
   - "apps/*"
   - "packages/*"
 
-minimumReleaseAge: 0
+allowBuilds:
+  electron-winstaller: false
 
+minimumReleaseAge: 0

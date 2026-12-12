@@ -37,6 +37,18 @@ Open the address Vite prints (usually `http://localhost:5173`).
 | `pnpm build`     | Production web build (`apps/web`)                |
 | `pnpm format`    | Prettier                                         |
 
+### Desktop app (Windows)
+
+`apps/desktop` wraps the web build in Electron. The first run downloads Electron.
+
+| Command (in `apps/desktop`) | Purpose                                                             |
+| --------------------------- | ------------------------------------------------------------------- |
+| `pnpm start`                | Build the web game and open it in a desktop window (F12: dev tools) |
+| `pnpm dist`                 | Installer and portable `.exe` in `apps/desktop/release`             |
+| `pnpm dist:dir`             | Unpacked app only (`release/win-unpacked`), quicker for testing     |
+
+The packaged app starts fullscreen (**F11** toggles), has **QUIT** on the title screen and in the battle MENU (with a confirmation mid-battle; a campaign is saved after every sortie), lets the music start without a click, and keeps its saves in the app's own profile. The `.exe` files are not code-signed, so Windows SmartScreen warns on first launch. The icon comes from `scripts/generate-app-icon.py`.
+
 ## How to play
 
 <img src="docs/images/menu.jpg" alt="Title screen: dusk dogfight over the front, with New campaign, Quick battle and How to play" width="420" align="right">
@@ -106,6 +118,7 @@ Combat details: [`docs/combat-rules.md`](docs/combat-rules.md).
 
 ```
 apps/web/              Phaser 4 + Vite presentation (input, camera, VFX, HUD)
+apps/desktop/          Electron shell around the web build (Windows app)
 packages/game-core/    Pure TypeScript rules (no Phaser)
 packages/game-data/    Aircraft type definitions
 packages/game-ai/      Enemy heuristic
@@ -142,7 +155,7 @@ Regenerate the aircraft sprites with `python scripts/generate-aircraft-art.py`, 
 
 TypeScript (strict), Phaser 4, Vite, pnpm, Vitest, ESLint, Prettier.
 
-Browser-first. Capacitor (iOS/Android) and Tauri (desktop) are architectural options later — **not** in Milestone 1.
+Browser-first. The desktop app is an Electron shell (`apps/desktop`); Capacitor (iOS/Android) remains an option for later.
 
 ## Milestone 1 scope
 

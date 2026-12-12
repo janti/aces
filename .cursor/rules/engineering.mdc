@@ -5,7 +5,7 @@ alwaysApply: true
 
 # Engineering
 
-Stack: TypeScript (strict), Phaser, Vite, pnpm, Vitest, ESLint, Prettier. Browser-first. Capacitor/Tauri later — do not implement them until requested.
+Stack: TypeScript (strict), Phaser, Vite, pnpm, Vitest, ESLint, Prettier. Browser-first. Desktop = Electron shell in `apps/desktop` (no game logic there). Capacitor later — do not implement it until requested.
 
 Prefer small pure functions, explicit types, readonly data, composition, centralized tuning, and automated tests for game rules.
 
