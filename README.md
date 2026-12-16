@@ -57,7 +57,7 @@ The packaged app starts fullscreen (**F11** toggles), has **QUIT** on the title 
 2. **Choose who flies.** On your move, tap any of your aircraft that has not flown this round.
 3. **Tap a ghost.** One ghost per legal maneuver, at its end pose; ▲ / ▼ mark climbs and dives. The picked ghost turns gold and the dock says what it leads to. Tap it again (or **FLY**) to fly it; **CANCEL** takes the pick back.
 4. **Watch the answer.** The enemy flies one aircraft back, and so on. When one side has flown everything in a round, the other flies its remaining aircraft in a row.
-5. **Win** by shooting down or chasing off every enemy aircraft. **HOW TO PLAY** in the menu has the rules, the hint legend and an aircraft guide.
+5. **Win** by shooting down or chasing off every enemy aircraft. **HOW TO PLAY** in the menu has the rules, the hint legend, **How to win** (ten strategy tips: reading the rings, staying out of the orange shade, tail shots, when to trade, altitude, clouds, the Immelmann, board edges, choosing who flies, and each aircraft's strength) and an aircraft guide.
 
 <br clear="right">
 

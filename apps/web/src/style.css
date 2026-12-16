@@ -614,16 +614,19 @@ body[data-layout="tablet"] #planning-dock {
   letter-spacing: 0.04em;
 }
 
-#help-rules {
+#help-rules,
+#help-tips {
   margin: 10px 0 4px;
   padding-left: 22px;
 }
 
-#help-rules li {
+#help-rules li,
+#help-tips li {
   margin-bottom: 6px;
 }
 
-#help-rules b {
+#help-rules b,
+#help-tips b {
   color: #f3e6c4;
 }
 
@@ -1564,6 +1567,7 @@ body[data-menu-page="battles"] #title-shade {
 }
 
 #help-rules b,
+#help-tips b,
 .guide-name {
   color: #2a2416;
 }
