@@ -45,7 +45,8 @@ Work through these on desktop mouse and on a landscape phone.
 - [ ] Training flight: the instructor note changes with the pick, the enemy's move and each of your first four moves, ends with the result, and does not cover the Camel; FLY AGAIN repeats the same layout. Changing battle does not leave a stray tap on the map.
 - [ ] A campaign can be played through all five sorties; damage, victories, losses and rookies carry over, and Continue campaign survives a page reload.
 - [ ] Phone landscape: title screen, quick battle page, board, dock and FLY are usable without hover, right-click or a keyboard.
-- [ ] Low altitude draws larger than high altitude (ALT 0 biggest, ALT 4 smallest).
+- [ ] High altitude draws larger than low altitude (ALT 4 biggest), with a longer drop line to the shadow.
+- [ ] Every aircraft shows its altitude bars; with your aircraft selected, enemies within one level are red and those two or more levels away grey.
 - [ ] After the first tap, a vintage machine-gun sample and a quiet engine loop play (synthesized fallback if the browser blocks audio).
 
 ## Questions

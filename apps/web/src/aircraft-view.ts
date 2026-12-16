@@ -3,6 +3,8 @@ import type { GameObjects, Scene } from "phaser";
 import { artIdForType, headingRotation, paintAircraftArt } from "./aircraft-art";
 import { visualForTypeId } from "./aircraft-visual-registry";
 import {
+  altitudeBars,
+  type AltitudeReach,
   formatRelativeAltitude,
   shadowForAltitude,
   spriteScaleForAltitude,
@@ -25,6 +27,8 @@ export interface AircraftView {
   relativeLabel: GameObjects.Text;
   selectionRing: GameObjects.Graphics;
   orderMark: GameObjects.Text;
+  /** Bars for altitude 0–4 under the aircraft; tinted by firing reach when a player aircraft is selected. */
+  altitudeBadge: GameObjects.Graphics;
   visualScale: number;
   bank: number;
   heading: Direction;
@@ -39,6 +43,8 @@ export interface AircraftPaintOptions {
   labelText?: string;
   relativeAltitude?: number;
   showRelative?: boolean;
+  /** Against the selected player aircraft: within the firing altitude band or clear of it. */
+  altitudeReach?: AltitudeReach;
 }
 
 export const AIRCRAFT_PORTRAIT_SIZE = 64;
@@ -50,6 +56,7 @@ export function aircraftChromeLayout(visualScale: number): {
   callsign: { x: number; y: number };
   relative: { x: number; y: number };
   orderMark: { x: number; y: number };
+  altitudeBadge: { x: number; y: number };
 } {
   const half = (AIRCRAFT_PORTRAIT_SIZE / 2) * visualScale * PRESENTATION.aircraftBaseScale;
   return {
@@ -57,6 +64,8 @@ export function aircraftChromeLayout(visualScale: number): {
     callsign: { x: -half + CALLSIGN_INSET, y: -half + CALLSIGN_INSET },
     relative: { x: 0, y: -half - 2 },
     orderMark: { x: half - 2, y: -half - 2 },
+    // Bottom-left: the shadow and its drop line fall to the bottom-right.
+    altitudeBadge: { x: -half + CALLSIGN_INSET + 20, y: half - CALLSIGN_INSET + 6 },
   };
 }
 
@@ -122,8 +131,17 @@ export function createAircraftView(scene: Scene, aircraft: AircraftState): Aircr
     })
     .setOrigin(0, 1)
     .setVisible(false);
+  const altitudeBadge = scene.add.graphics();
   const container = scene.add
-    .container(center.x, center.y, [shadow, selectionRing, sprite, label, relativeLabel, orderMark])
+    .container(center.x, center.y, [
+      shadow,
+      selectionRing,
+      sprite,
+      altitudeBadge,
+      label,
+      relativeLabel,
+      orderMark,
+    ])
     .setDepth(3 + aircraft.altitude * 0.2);
   const view: AircraftView = {
     container,
@@ -136,6 +154,7 @@ export function createAircraftView(scene: Scene, aircraft: AircraftState): Aircr
     relativeLabel,
     selectionRing,
     orderMark,
+    altitudeBadge,
     visualScale: spriteScaleForAltitude(aircraft.altitude),
     bank: 0,
     heading: aircraft.heading,
@@ -187,6 +206,13 @@ export function paintAircraftView(
   view.relativeLabel.setVisible(showRelative);
   if (showRelative && options.relativeAltitude !== undefined) {
     view.relativeLabel.setText(formatRelativeAltitude(options.relativeAltitude));
+    view.relativeLabel.setColor(
+      options.altitudeReach === "clear"
+        ? REACH_COLORS.clearText
+        : options.altitudeReach === "reach"
+          ? REACH_COLORS.reachText
+          : "#fff6d8",
+    );
   }
 
   paintAircraftArt(view.art, artIdForType(aircraft.typeId), {
@@ -210,6 +236,7 @@ export function paintAircraftView(
   applySpriteTransform(view, aircraft.heading, view.visualScale, view.bank);
   layoutAircraftChrome(view);
   paintShadow(view, aircraft.altitude, aircraft.side, out);
+  paintAltitudeBadge(view, aircraft.altitude, out ? undefined : options.altitudeReach, out);
   paintSelectionRing(view, selected, ordered, out);
   paintOrderMark(view, ordered, options.orderIcon);
 }
@@ -365,6 +392,59 @@ function layoutAircraftChrome(view: AircraftView): void {
   view.relativeLabel.setPosition(chrome.relative.x, chrome.relative.y);
   view.orderMark.setRotation(0);
   view.orderMark.setPosition(chrome.orderMark.x, chrome.orderMark.y);
+  view.altitudeBadge.setPosition(chrome.altitudeBadge.x, chrome.altitudeBadge.y);
+}
+
+const REACH_COLORS = {
+  /** Within one level: can shoot and be shot. */
+  reach: 0xe0583a,
+  reachText: "#ffb59a",
+  /** Two or more levels apart: no shot either way. */
+  clear: 0x9a9a8c,
+  clearText: "#b8b8aa",
+  neutral: 0xf3e6c4,
+  empty: 0x1b1208,
+} as const;
+
+/** Bars rise from the bottom-right corner leftward: deck = none filled, top = four. */
+function paintAltitudeBadge(
+  view: AircraftView,
+  altitude: number,
+  reach: AltitudeReach | undefined,
+  hidden: boolean,
+): void {
+  const badge = view.altitudeBadge;
+  badge.clear();
+  badge.setVisible(!hidden);
+  if (hidden) {
+    return;
+  }
+  const tuning = PRESENTATION.altitudeBadge;
+  const filled = altitudeBars(altitude);
+  const color =
+    reach === "reach"
+      ? REACH_COLORS.reach
+      : reach === "clear"
+        ? REACH_COLORS.clear
+        : REACH_COLORS.neutral;
+  badge.setAlpha(reach === "clear" ? 0.7 : 1);
+  const bars = 4;
+  const width = bars * tuning.barWidth + (bars - 1) * tuning.barGap;
+  const tallest = tuning.barMinHeight + (bars - 1) * tuning.barStep;
+  // Dark backing so the bars read on any terrain.
+  badge.fillStyle(REACH_COLORS.empty, 0.6);
+  badge.fillRoundedRect(-width - 3, -tallest - 3, width + 6, tallest + 6, 2);
+  for (let index = 0; index < bars; index += 1) {
+    const height = tuning.barMinHeight + index * tuning.barStep;
+    const x = -width + index * (tuning.barWidth + tuning.barGap);
+    if (index < filled) {
+      badge.fillStyle(color, 1);
+      badge.fillRect(x, -height, tuning.barWidth, height);
+    } else {
+      badge.lineStyle(1, color, 0.55);
+      badge.strokeRect(x + 0.5, -height + 0.5, tuning.barWidth - 1, height - 1);
+    }
+  }
 }
 
 function paintShadow(view: AircraftView, altitude: number, _side: Side, hidden: boolean): void {
@@ -376,6 +456,20 @@ function paintShadow(view: AircraftView, altitude: number, _side: Side, hidden: 
   const bearing = PRESENTATION.shadow.bearing;
   const x = Math.cos(bearing) * visual.offset;
   const y = Math.sin(bearing) * visual.offset;
+  // Drop line: dashes from the aircraft down to the spot on the ground it flies over.
+  const tuning = PRESENTATION.shadow;
+  const length = Math.hypot(x, y);
+  if (length > tuning.dropDash * 2) {
+    view.shadow.lineStyle(2, 0xf3e6c4, tuning.dropLineAlpha);
+    const steps = Math.floor(length / tuning.dropDash);
+    for (let step = 0; step < steps; step += 2) {
+      const from = step / steps;
+      const to = Math.min(1, (step + 1) / steps);
+      view.shadow.lineBetween(x * from, y * from, x * to, y * to);
+    }
+    view.shadow.lineStyle(2, 0xf3e6c4, tuning.dropLineAlpha);
+    view.shadow.strokeCircle(x, y, tuning.groundMarkRadius);
+  }
   view.shadow.fillStyle(0x1a1810, visual.opacity);
   view.shadow.fillEllipse(
     x,

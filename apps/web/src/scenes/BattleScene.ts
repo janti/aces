@@ -16,6 +16,7 @@ import {
   duelMovesInARow,
   duelNextReplyTargets,
   duelReachHexes,
+  DUEL_TUNING,
   duelSideToMove,
   evaluateBattle,
   frontLineRows,
@@ -52,7 +53,11 @@ import {
 } from "../aircraft-view";
 import { headingRotation } from "../aircraft-art";
 import { AIRCRAFT_TEXTURE_MANIFEST, textureUrlForType } from "../aircraft-visual-registry";
-import { interpolateSpriteScale, spriteScaleForAltitude } from "../altitude-presentation";
+import {
+  altitudeReach,
+  interpolateSpriteScale,
+  spriteScaleForAltitude,
+} from "../altitude-presentation";
 import { AudioManager, panForWorldX } from "../audio";
 import { CloudShadows } from "../cloud-shadows";
 import { desktopBridge } from "../desktop";
@@ -1940,6 +1945,18 @@ export class BattleScene extends Scene {
           isTacticallyNearby(selected, aircraft),
         relativeAltitude:
           selected === undefined ? undefined : aircraft.altitude - selected.altitude,
+        // Firing reach is shown on the enemies of the player's selected aircraft.
+        ...(selected !== undefined &&
+        selected.side === PLAYER_SIDE &&
+        aircraft.side !== PLAYER_SIDE &&
+        !this.executing
+          ? {
+              altitudeReach: altitudeReach(
+                aircraft.altitude - selected.altitude,
+                DUEL_TUNING.maxAltitudeDelta,
+              ),
+            }
+          : {}),
         ...(extras
           ? {
               labelText: debugAircraftLine(

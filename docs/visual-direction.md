@@ -14,14 +14,16 @@ The four fighters use original 512px top-down sprites drawn in code by `scripts/
 
 Altitude remains discrete 0–4 in game-core. Presentation stacks several cues:
 
-| Cue | Where |
-| --- | --- |
-| Sprite scale | ALT 0=1.25, 1=1.12, 2=1.00, 3=0.90, 4=0.82 (`PRESENTATION.altitudeScale`), then `aircraftBaseScale`. Higher altitude draws **smaller** (farther from the ground plane). |
-| Ground shadow | farther / softer / less opaque at height |
-| Smooth scale tween | climb shrinks, dive grows during a move |
-| Relative labels | `↑ +1` / `SAME` / `↓ -1` on nearby aircraft when one is selected |
-| Exact `ALT n` | selected aircraft panel |
-| Ghost scale | maneuver preview uses the **final** altitude scale |
+| Cue                | Where                                                                                                                                                                                                                                                                      |
+| ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Sprite scale       | ALT 0=0.84, 1=0.92, 2=1.00, 3=1.09, 4=1.18 (`PRESENTATION.altitudeScale`), then `aircraftBaseScale`. Higher altitude draws **larger** (closer to the top-down camera), agreeing with the shadow.                                                                           |
+| Ground shadow      | farther / softer / less opaque at height; slides continuously through a climb or dive                                                                                                                                                                                      |
+| Drop line          | dashed cream line from the aircraft to its shadow, with a small ground ring; its length is the altitude                                                                                                                                                                    |
+| Altitude badge     | four rising bars at the aircraft's bottom-left, one filled per level (ALT 0 = none). With a player aircraft selected, enemy badges turn **red** within one level (both can fire) and **grey** two or more levels away (no shot either way; `DUEL_TUNING.maxAltitudeDelta`) |
+| Smooth scale tween | climb grows, dive shrinks during a move                                                                                                                                                                                                                                    |
+| Relative labels    | `↑ +1` / `SAME` / `↓ -1` on nearby aircraft when one is selected, tinted like the badge on enemies                                                                                                                                                                         |
+| Exact `ALT n`      | selected aircraft panel                                                                                                                                                                                                                                                    |
+| Ghost scale        | maneuver preview uses the **final** altitude scale                                                                                                                                                                                                                         |
 
 Touch hit radius is a **screen-space** minimum (44px), so high-altitude aircraft stay tappable.
 

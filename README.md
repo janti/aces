@@ -141,7 +141,7 @@ See [`docs/architecture.md`](docs/architecture.md) and [`docs/PROJECT_RULES.md`]
 
 The board is a painted Western Front map (`apps/web/src/terrain-painter.ts`): a farmland patchwork with hedgerows and woods, roads and villages that turn to rubble near the line, a cratered no-man's-land with flooded shell holes, zigzag trenches with sandbag parapets, communication trenches and barbed wire. Terrain is cosmetic. Camels spawn south of the front facing north; Albatros spawn north facing south.
 
-Aircraft are original top-down sprites drawn in code by `scripts/generate-aircraft-art.py` (`camel-top.png`, `spad-top.png`, `albatros-top.png`, `fokker-dr1-top.png`); wrecks fall back to vector silhouettes. Higher altitude draws **smaller**, and parked aircraft bob gently so they read as airborne. Drifting cloud shadows and a soft lens vignette add depth to the map.
+Aircraft are original top-down sprites drawn in code by `scripts/generate-aircraft-art.py` (`camel-top.png`, `spad-top.png`, `albatros-top.png`, `fokker-dr1-top.png`); wrecks fall back to vector silhouettes. Higher altitude draws **larger** and drops a longer dashed line to the aircraft's shadow; a bar badge shows each aircraft's altitude (0–4), red on enemies within firing altitude of your selected aircraft and grey on those out of reach. Parked aircraft bob gently so they read as airborne. Drifting cloud shadows and a soft lens vignette add depth to the map.
 
 Combat playback (`apps/web/src/combat-effects.ts`) uses short-lived, self-animating effects: flickering muzzle flash, glowing tracer rounds that fly from shooter to target, sparks and spinning debris on hits, a fireball and shock ring on destruction, plus shot-quality callouts and engine-driven smoke.
 

@@ -3,22 +3,34 @@
  * Gameplay altitude remains 0–4; these values only affect how it looks.
  */
 export const PRESENTATION = {
+  /** Top-down camera: a higher aircraft is closer to the lens, so it draws larger. */
   altitudeScale: {
-    0: 1.25,
-    1: 1.12,
+    0: 0.84,
+    1: 0.92,
     2: 1,
-    3: 0.9,
-    4: 0.82,
+    3: 1.09,
+    4: 1.18,
   },
   shadow: {
-    offsetMin: 4,
-    offsetMax: 34,
+    offsetMin: 6,
+    offsetMax: 84,
     opacityMin: 0.1,
     opacityMax: 0.48,
     scaleMin: 0.82,
     scaleMax: 1.55,
     softness: 0.55,
     bearing: Math.PI * 0.28,
+    /** Dashed drop line from the aircraft down to its shadow, and the ground mark under it. */
+    dropLineAlpha: 0.7,
+    dropDash: 4,
+    groundMarkRadius: 5,
+  },
+  /** Altitude badge: one bar per level above the deck (0–4). */
+  altitudeBadge: {
+    barWidth: 3,
+    barGap: 2,
+    barMinHeight: 4,
+    barStep: 2,
   },
   hit: {
     /** Screen-pixel radius so high-altitude aircraft stay tappable. */
