@@ -26,7 +26,7 @@ DEBUG (optional, not the player UI): tap **DEBUG** under MENU or open `http://lo
 - A short banner says when it is your move and when the enemy flies several in a row. **INFO** shows the selected aircraft, both rosters with hearts, and a log of the last exchange.
 - **Campaign:** New campaign → briefing (enemy flight, choose your pilots) → TAKE OFF → the banner after the sortie names who scored and who was lost → CONTINUE to the next briefing. Five sorties, then a summary. MAIN MENU leaves; Continue campaign resumes at the next unflown sortie.
 - Victory: every enemy shot down or off the map. A banner offers **FLY AGAIN** (same battle, new layout) or **MAIN MENU**.
-- Drag the map to pan only after zooming in. At FIT the whole board is visible. Use **MENU** for **+ / − / FIT**, RESTART, MAIN MENU, HOW TO PLAY, SOUND and DEBUG (pinch and the wheel also zoom).
+- Drag the map to pan only after zooming in. At FIT the whole board is visible. Use **MENU** for **+ / − / FIT**, RESTART, MAIN MENU, HOW TO PLAY, OPTIONS, SOUND and DEBUG (pinch and the wheel also zoom).
 
 ## Playtest checklist
 
@@ -40,6 +40,7 @@ Work through these on desktop mouse and on a landscape phone.
 - [ ] Ghost hints match what happens: ✛ moves fire, ! moves get fired on, ⚠ moves get punished if the enemy wants to.
 - [ ] The enemy's runs of moves are announced and easy to follow.
 - [ ] Victory, defeat, FLY AGAIN and MAIN MENU work.
+- [ ] OPTIONS (title footer and MENU): music and effects sliders change the volume at once, battle speed makes moves and enemy turns quicker, and the choices survive a reload.
 - [ ] Training flight: the instructor note changes with the pick, the enemy's move and each of your first four moves, ends with the result, and does not cover the Camel; FLY AGAIN repeats the same layout. Changing battle does not leave a stray tap on the map.
 - [ ] A campaign can be played through all five sorties; damage, victories, losses and rookies carry over, and Continue campaign survives a page reload.
 - [ ] Phone landscape: title screen, quick battle page, board, dock and FLY are usable without hover, right-click or a keyboard.

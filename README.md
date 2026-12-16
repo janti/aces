@@ -74,7 +74,7 @@ The packaged app starts fullscreen (**F11** toggles), has **QUIT** on the title 
 
 ### Camera, sound and controls
 
-The **action camera** frames every living aircraft and follows the moves. Zooming or panning (MENU **+ / −**, pinch, wheel, drag) takes manual control, and **FIT** hands it back. Sound starts when you pick a battle; MENU **SOUND ON/OFF** toggles it. MENU also has **RESTART**, **MAIN MENU** and **HOW TO PLAY**; **INFO** shows the selected aircraft, both rosters and a log of the last exchange. The bar at the top counts both flights and the round.
+The **action camera** frames every living aircraft and follows the moves. Zooming or panning (MENU **+ / −**, pinch, wheel, drag) takes manual control, and **FIT** hands it back. Sound starts when you pick a battle; MENU **SOUND ON/OFF** toggles it. MENU also has **RESTART**, **MAIN MENU**, **HOW TO PLAY** and **OPTIONS** (also on the title screen): music and effects volume, and battle speed (Normal, Fast 1.6×, Fastest 2.5×) for moves, shots and the enemy's turns. Options are saved in the browser; **INFO** shows the selected aircraft, both rosters and a log of the last exchange. The bar at the top counts both flights and the round.
 
 Play is tap-first: no hover, right-click or keyboard needed. Optional desktop shortcuts:
 

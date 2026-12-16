@@ -11,6 +11,7 @@ export const TITLE_MUSIC_TUNING = {
   volume: 0.55,
   fadeInMs: 1800,
   fadeOutMs: 1200,
+  adjustMs: 250,
   stepMs: 50,
 } as const;
 
@@ -25,6 +26,8 @@ export class TitleMusic {
   private element: HTMLAudioElement | undefined;
   private wanted = false;
   private muted = false;
+  /** Music volume from Options (0–1); the song plays at TITLE_MUSIC_TUNING.volume times this. */
+  private level = 1;
   private fadeTimer: number | undefined;
 
   /** Play when allowed (not muted, and the browser lets it): call on the menus and on user gestures. */
@@ -37,6 +40,16 @@ export class TitleMusic {
   public stop(): void {
     this.wanted = false;
     this.sync();
+  }
+
+  /** Music volume, 0–1 (Options). Zero pauses the song. */
+  public setVolume(volume: number): void {
+    this.level = Math.max(0, Math.min(1, volume));
+    this.sync();
+  }
+
+  private target(): number {
+    return TITLE_MUSIC_TUNING.volume * this.level;
   }
 
   public setMuted(muted: boolean): void {
@@ -57,14 +70,14 @@ export class TitleMusic {
 
   private sync(): void {
     const element = this.audio();
-    if (this.wanted && !this.muted) {
+    if (this.wanted && !this.muted && this.level > 0) {
       if (element.paused) {
         element.volume = 0;
         element.play().then(
           () => {
             // A battle may have started while play() was pending.
-            if (this.wanted && !this.muted) {
-              this.fadeTo(TITLE_MUSIC_TUNING.volume, TITLE_MUSIC_TUNING.fadeInMs);
+            if (this.wanted && !this.muted && this.level > 0) {
+              this.fadeTo(this.target(), TITLE_MUSIC_TUNING.fadeInMs);
             } else {
               element.pause();
             }
@@ -74,10 +87,11 @@ export class TitleMusic {
           },
         );
       } else {
-        this.fadeTo(TITLE_MUSIC_TUNING.volume, TITLE_MUSIC_TUNING.fadeInMs);
+        // Already playing: follow a volume change (or a repeated request) quickly.
+        this.fadeTo(this.target(), TITLE_MUSIC_TUNING.adjustMs);
       }
     } else if (!element.paused) {
-      if (this.muted) {
+      if (this.muted || this.level === 0) {
         window.clearInterval(this.fadeTimer);
         element.pause();
       } else {

@@ -112,6 +112,8 @@ export class AudioManager {
   private loading: Promise<void> | undefined;
   private enabled = false;
   private muted = readMuted();
+  /** Effects volume from Options (0–1), on top of the master level and mute. */
+  private effectsVolume = 1;
   private engineActive = false;
   private engineDamaged = false;
   private engineThrottle = 0;
@@ -165,10 +167,25 @@ export class AudioManager {
     }
     const now = ctx.currentTime;
     this.master.gain.cancelScheduledValues(now);
-    this.master.gain.setTargetAtTime(muted ? 0 : PRESENTATION.audio.master, now, 0.05);
+    this.master.gain.setTargetAtTime(this.masterLevel(), now, 0.05);
     if (!muted && ctx.state === "suspended") {
       void ctx.resume();
     }
+  }
+
+  /** Effects volume, 0–1 (Options). */
+  public setEffectsVolume(volume: number): void {
+    this.effectsVolume = Math.max(0, Math.min(1, volume));
+    const ctx = this.context;
+    if (ctx === undefined || this.master === undefined) {
+      return;
+    }
+    this.master.gain.cancelScheduledValues(ctx.currentTime);
+    this.master.gain.setTargetAtTime(this.masterLevel(), ctx.currentTime, 0.05);
+  }
+
+  private masterLevel(): number {
+    return this.muted ? 0 : PRESENTATION.audio.master * this.effectsVolume;
   }
 
   public play(cue: AudioCue, options: CueOptions = {}): void {
@@ -252,7 +269,7 @@ export class AudioManager {
     compressor.attack.value = 0.004;
     compressor.release.value = 0.22;
     const master = ctx.createGain();
-    master.gain.value = this.muted ? 0 : PRESENTATION.audio.master;
+    master.gain.value = this.masterLevel();
     master.connect(compressor);
     compressor.connect(ctx.destination);
 

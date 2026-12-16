@@ -56,6 +56,14 @@ import { interpolateSpriteScale, spriteScaleForAltitude } from "../altitude-pres
 import { AudioManager, panForWorldX } from "../audio";
 import { CloudShadows } from "../cloud-shadows";
 import { desktopBridge } from "../desktop";
+import {
+  BATTLE_SPEED_LABELS,
+  BATTLE_SPEED_SCALE,
+  BATTLE_SPEEDS,
+  loadSettings,
+  saveSettings,
+  type GameSettings,
+} from "../settings";
 import { TitleMusic } from "../title-music";
 import { coachNote, TRAINING_AI_LEVEL, TRAINING_SEED, type TrainingFacts } from "../training";
 import { DUEL_CLOUD_STYLE, drawDuelClouds } from "../duel-clouds-view";
@@ -171,6 +179,7 @@ export class BattleScene extends Scene {
   private sortieRecorded = false;
   /** Theme song on the title screen and briefings; fades out when a battle starts. */
   private readonly music = new TitleMusic();
+  private settings: GameSettings = loadSettings();
   private aiDifficulty: AiDifficulty = 3;
   private battle: BattleState = createEmptyBoard();
   /** Air chess rules state once a battle is loaded. `battle` mirrors `duel.battle`. */
@@ -303,6 +312,7 @@ export class BattleScene extends Scene {
     this.bindCampaign();
     this.bindMenuPages();
     this.bindQuitButtons();
+    this.bindOptions();
     this.renderScenarioRosters();
     this.refreshDebugPresentation();
 
@@ -649,6 +659,12 @@ export class BattleScene extends Scene {
         return;
       }
       const key = event.key.toLowerCase();
+      if (this.optionsOpen()) {
+        if (key === "escape") {
+          this.setOptionsOpen(false);
+        }
+        return;
+      }
       if (this.helpOpen()) {
         if (key === "escape" || key === "h" || key === "?") {
           this.setHelpOpen(false);
@@ -864,6 +880,120 @@ export class BattleScene extends Scene {
       }
     });
     this.syncCampaignPicker();
+  }
+
+  /** Options: music and effects volume, battle speed. Applied at once and saved. */
+  private bindOptions(): void {
+    this.applySettings();
+    for (const id of ["options-btn", "title-options-btn"]) {
+      const button = document.getElementById(id);
+      if (button instanceof HTMLButtonElement) {
+        button.onclick = (event) => {
+          event.stopPropagation();
+          this.setOptionsOpen(true);
+        };
+      }
+    }
+    const close = document.getElementById("options-close-btn");
+    if (close instanceof HTMLButtonElement) {
+      close.onclick = (event) => {
+        event.stopPropagation();
+        this.setOptionsOpen(false);
+      };
+    }
+    const panel = document.getElementById("options-panel");
+    if (panel !== null) {
+      panel.onclick = (event) => {
+        event.stopPropagation();
+        if (event.target === panel) {
+          this.setOptionsOpen(false);
+        }
+      };
+      panel.onkeydown = (event) => {
+        if (event.key === "Escape") {
+          event.stopPropagation();
+          this.setOptionsOpen(false);
+        }
+      };
+    }
+    for (const key of ["music", "effects"] as const) {
+      const input = document.getElementById(`option-${key}`);
+      if (input instanceof HTMLInputElement) {
+        input.oninput = () => {
+          this.settings = { ...this.settings, [key]: Number(input.value) / 100 };
+          this.applySettings();
+          saveSettings(this.settings);
+        };
+      }
+    }
+    const speeds = document.getElementById("option-speeds");
+    speeds?.replaceChildren(
+      ...BATTLE_SPEEDS.map((speed) => {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.dataset.speed = speed;
+        button.textContent = BATTLE_SPEED_LABELS[speed];
+        button.onclick = (event) => {
+          event.stopPropagation();
+          this.settings = { ...this.settings, speed };
+          this.applySettings();
+          saveSettings(this.settings);
+        };
+        return button;
+      }),
+    );
+    this.syncOptionsPanel();
+  }
+
+  private applySettings(): void {
+    this.audio.setEffectsVolume(this.settings.effects);
+    this.music.setVolume(this.settings.music);
+    // Every playback wait and tween runs on the scene clock, so one scale speeds the whole battle.
+    const scale = BATTLE_SPEED_SCALE[this.settings.speed];
+    this.tweens.timeScale = scale;
+    this.time.timeScale = scale;
+    this.syncOptionsPanel();
+  }
+
+  private syncOptionsPanel(): void {
+    for (const key of ["music", "effects"] as const) {
+      const percent = Math.round(this.settings[key] * 100);
+      const input = document.getElementById(`option-${key}`);
+      if (input instanceof HTMLInputElement && document.activeElement !== input) {
+        input.value = String(percent);
+      }
+      const output = document.getElementById(`option-${key}-value`);
+      if (output !== null) {
+        output.textContent = `${String(percent)}%`;
+      }
+    }
+    for (const button of document.querySelectorAll<HTMLButtonElement>("#option-speeds button")) {
+      const selected = button.dataset.speed === this.settings.speed;
+      button.classList.toggle("selected", selected);
+      button.setAttribute("aria-pressed", String(selected));
+    }
+  }
+
+  private optionsOpen(): boolean {
+    return document.getElementById("options-panel")?.hidden === false;
+  }
+
+  private setOptionsOpen(open: boolean): void {
+    const panel = document.getElementById("options-panel");
+    if (panel === null) {
+      return;
+    }
+    panel.hidden = !open;
+    document.body.classList.toggle("options-open", open);
+    if (open) {
+      this.syncOptionsPanel();
+      document.getElementById("options-close-btn")?.focus();
+    } else {
+      this.suppressBoardSelect = true;
+      window.setTimeout(() => {
+        this.suppressBoardSelect = false;
+      }, 300);
+    }
   }
 
   /** Desktop app only: QUIT on the title screen, and in the battle MENU after a confirmation. */
