@@ -76,12 +76,15 @@ The packaged app starts fullscreen (**F11** toggles), has **QUIT** on the title 
 
 The **action camera** frames every living aircraft and follows the moves. Zooming or panning (MENU **+ / −**, pinch, wheel, drag) takes manual control, and **FIT** hands it back. Sound starts when you pick a battle; MENU **SOUND ON/OFF** toggles it. MENU also has **RESTART**, **MAIN MENU**, **HOW TO PLAY** and **OPTIONS** (also on the title screen): music and effects volume, and battle speed (Normal, Fast 1.6×, Fastest 2.5×) for moves, shots and the enemy's turns. Options are saved in the browser; **INFO** shows the selected aircraft, both rosters and a log of the last exchange. The bar at the top counts both flights and the round.
 
+Stuck? **HINT** next to CANCEL asks the enemy's own search (at Regular strength) for a move for you: it selects the aircraft and the ghost, and you still decide whether to FLY.
+
 Play is tap-first: no hover, right-click or keyboard needed. Optional desktop shortcuts:
 
 | Key                       | Action                                     |
 | ------------------------- | ------------------------------------------ |
 | `Enter` / `Space`         | FLY the picked move                        |
 | `Backspace` / `Z` / `Esc` | CANCEL the pick                            |
+| `T`                       | HINT: suggest a move                       |
 | `H` / `?`                 | How to play                                |
 | `M`                       | Sound on / off                             |
 | `F`                       | Return camera to the automatic action view |

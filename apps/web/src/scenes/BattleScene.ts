@@ -163,6 +163,8 @@ const TERRAIN_FAR_COLOR = 0x4b5232;
 
 /** Pause before each AI move in a duel, so the player can follow whose turn it is. */
 const DUEL_AI_THINK_MS = 250;
+/** Search strength behind HINT (Regular: two plies). */
+const HINT_AI_LEVEL = 3;
 const DUEL_LANE_COLORS = { player: 0xf2d27a, enemy: 0xe0533f, reach: 0xf09a3e } as const;
 
 export class BattleScene extends Scene {
@@ -227,6 +229,7 @@ export class BattleScene extends Scene {
   private dockOrderEl: HTMLElement | null = null;
   private undoOrderBtn: HTMLButtonElement | null = null;
   private executeBtn: HTMLButtonElement | null = null;
+  private hintBtn: HTMLButtonElement | null = null;
   private resetBtn: HTMLButtonElement | null = null;
   private changeBattleBtn: HTMLButtonElement | null = null;
   private debugFlags: DebugFlags = emptyDebugFlags();
@@ -284,6 +287,8 @@ export class BattleScene extends Scene {
     this.dockOrderEl = document.getElementById("dock-order");
     const undoEl = document.getElementById("undo-order-btn");
     this.undoOrderBtn = undoEl instanceof HTMLButtonElement ? undoEl : null;
+    const hintEl = document.getElementById("hint-btn");
+    this.hintBtn = hintEl instanceof HTMLButtonElement ? hintEl : null;
     const executeEl = document.getElementById("execute-btn");
     this.executeBtn = executeEl instanceof HTMLButtonElement ? executeEl : null;
     const resetEl = document.getElementById("reset-btn");
@@ -321,6 +326,13 @@ export class BattleScene extends Scene {
         event.stopPropagation();
         void this.unlockAudio();
         this.cancelPendingMove();
+      };
+    }
+    if (this.hintBtn !== null) {
+      this.hintBtn.onclick = (event) => {
+        event.stopPropagation();
+        void this.unlockAudio();
+        this.suggestMove();
       };
     }
     if (this.executeBtn !== null) {
@@ -686,6 +698,9 @@ export class BattleScene extends Scene {
         this.cancelPendingMove();
       } else if (key === "h" || key === "?") {
         this.setHelpOpen(true);
+      } else if (key === "t") {
+        void this.unlockAudio();
+        this.suggestMove();
       } else if (key === "m") {
         this.audio.setMuted(!this.audio.isMuted);
         void this.unlockAudio();
@@ -2045,6 +2060,47 @@ export class BattleScene extends Scene {
     this.updateHud();
   }
 
+  /**
+   * HINT: the enemy's own search, run for the player's side at Regular strength,
+   * picks an aircraft and a maneuver. It only pre-selects the ghost; the player still flies.
+   */
+  private suggestMove(): void {
+    const duel = this.duel;
+    if (duel === undefined || this.executing || this.matchFinished()) {
+      return;
+    }
+    if (this.duelPlayerMovableIds().size === 0) {
+      return;
+    }
+    const choice = chooseDuelMove(
+      duel,
+      getDuelProfile,
+      duelAiSettings(HINT_AI_LEVEL),
+      createRng(duel.battle.seed + duel.round * 101 + duel.moved.length + 7),
+    );
+    if (choice === undefined) {
+      return;
+    }
+    this.selectedAircraftId = choice.aircraftId;
+    const aircraft = this.selectedAircraft();
+    if (aircraft === undefined) {
+      return;
+    }
+    this.selectedHex = { q: aircraft.hex.q, r: aircraft.hex.r };
+    this.maneuverPickerOpen = this.canOpenManeuverPicker(aircraft);
+    const option = this.playerManeuverOptions().find(
+      (entry) => entry.definition.id === choice.maneuverId,
+    );
+    if (option === undefined || option.blocked !== undefined) {
+      this.refreshPlanning();
+      return;
+    }
+    this.pendingMove = { aircraftId: aircraft.id, maneuverId: choice.maneuverId };
+    this.audio.play("ui");
+    this.showToast(`Hint: ${option.definition.name} · FLY or pick another`);
+    this.refreshPlanning();
+  }
+
   private cancelPendingMove(): void {
     if (this.pendingMove === undefined || this.executing) {
       return;
@@ -2856,6 +2912,9 @@ export class BattleScene extends Scene {
     }
     if (this.undoOrderBtn !== null) {
       this.undoOrderBtn.disabled = this.executing || finished || this.pendingMove === undefined;
+    }
+    if (this.hintBtn !== null) {
+      this.hintBtn.disabled = this.executing || finished || this.duelPlayerMovableIds().size === 0;
     }
     if (this.resetBtn !== null) {
       this.resetBtn.disabled = this.executing;
